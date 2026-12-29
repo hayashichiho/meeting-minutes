@@ -3,7 +3,6 @@
 import json
 import stat
 from decimal import Decimal
-from hashlib import file_digest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Protocol
@@ -13,8 +12,8 @@ from ..meetings import MeetingStatus
 from ..settings import AudioSettings
 from ..storage.source import is_file_name
 from ..storage.store import Recording, RecordingStore
+from .artifacts import SplitArtifacts, read_split_manifest, sha256_file, split_plan
 from .boundaries import AudioError, AudioSegment, AudioTimeline, RecordingTiming, build_segments
-from .media import wave_frames
 
 
 class AudioAdapter(Protocol):
@@ -25,11 +24,6 @@ class AudioAdapter(Protocol):
     def split(
         self, source: Path, destination: Path, segment: AudioSegment, sample_rate: int
     ) -> None: ...
-
-
-def _sha256(path: Path) -> str:
-    with path.open("rb") as file:
-        return file_digest(file, "sha256").hexdigest()
 
 
 class AudioSplitter:
@@ -75,12 +69,17 @@ class AudioSplitter:
             self.settings.sample_rate,
             include_prelude=self.settings.include_prelude,
         )
-        plan = self._plan(recording, timing, timeline, segments)
+        plan = split_plan(recording, timing, timeline, segments, self.settings.sample_rate)
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         final = self.directory / meeting_id
         if not final.exists():
             self._publish(final, plan, recording, timeline, segments)
-        self._check_output(final, plan, segments)
+        manifest = read_split_manifest(final)
+        if manifest.get("plan") != plan:
+            raise AudioError("既存の分割結果と録音・時刻・設定が一致しません．")
+        artifacts = SplitArtifacts(final, manifest, segments, self.settings.sample_rate)
+        for segment in segments:
+            artifacts.verify(segment)
         self.recordings.mark_split_ready(
             recording, timing.start_at_utc, timing.source, float(timeline.recording_duration_sec)
         )
@@ -93,44 +92,11 @@ class AudioSplitter:
             if (
                 not stat.S_ISREG(info.st_mode)
                 or info.st_size != recording.source.size_bytes
-                or _sha256(recording.local_path) != recording.sha256
+                or sha256_file(recording.local_path) != recording.sha256
             ):
                 raise AudioError("ローカルコピーの内容が取得時の録音と一致しません．")
         except OSError:
             raise AudioError("取得済みのローカルコピーを読み込めません．") from None
-
-    def _plan(
-        self,
-        recording: Recording,
-        timing: RecordingTiming,
-        timeline: AudioTimeline,
-        segments: tuple[AudioSegment, ...],
-    ) -> dict:
-        return {
-            "version": 1,
-            "meeting_id": recording.meeting_id,
-            "recording_sha256": recording.sha256,
-            "recording_start_at_utc": timing.start_at_utc.isoformat(),
-            "offset_source": timing.source,
-            "recording_duration_sec": str(timeline.recording_duration_sec),
-            "audio_stream_index": timeline.stream_index,
-            "audio_start_sec": str(timeline.audio_start_sec),
-            "audio_duration_sec": str(timeline.audio_duration_sec),
-            "sample_rate": self.settings.sample_rate,
-            "segments": [
-                {
-                    "ordinal": segment.ordinal,
-                    "presenter_id": segment.presenter_id,
-                    "presenter_name": segment.presenter_name,
-                    "recording_start_sec": str(segment.start_sec),
-                    "recording_end_sec": str(segment.end_sec),
-                    "audio_start_sample": segment.start_sample,
-                    "audio_end_sample": segment.end_sample,
-                    "file_name": segment.file_name,
-                }
-                for segment in segments
-            ],
-        }
 
     def _publish(
         self,
@@ -158,7 +124,7 @@ class AudioSplitter:
             for segment in segments:
                 path = pending / segment.file_name
                 self.media.split(normalized, path, segment, rate)
-                digests[segment.file_name] = _sha256(path)
+                digests[segment.file_name] = sha256_file(path)
             self._verify_recording(recording)
             (pending / "manifest.json").write_text(
                 json.dumps({"plan": plan, "sha256": digests}, ensure_ascii=False, indent=2) + "\n",
@@ -172,25 +138,3 @@ class AudioSplitter:
             except OSError:
                 if not final.exists():
                     raise
-
-    def _check_output(self, final: Path, plan: dict, segments: tuple[AudioSegment, ...]) -> None:
-        try:
-            manifest = final / "manifest.json"
-            if final.is_symlink() or not stat.S_ISREG(manifest.lstat().st_mode):
-                raise AudioError("分割結果の保存先が正しくありません．")
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-            if data["plan"] != plan:
-                raise AudioError("既存の分割結果と録音・時刻・設定が一致しません．")
-            for segment in segments:
-                path = final / segment.file_name
-                if (
-                    not stat.S_ISREG(path.lstat().st_mode)
-                    or _sha256(path) != data["sha256"][segment.file_name]
-                    or wave_frames(path, self.settings.sample_rate)
-                    != segment.end_sample - segment.start_sample
-                ):
-                    raise AudioError("既存の分割結果の整合性を確認できません．")
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            if isinstance(exc, AudioError):
-                raise
-            raise AudioError("分割結果を読み込めません．") from None
