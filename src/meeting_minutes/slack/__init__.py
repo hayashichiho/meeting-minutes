@@ -1,1 +1,1 @@
-"""Reserved module for slack; implementation pending."""
+"""Slack control-panel integration."""

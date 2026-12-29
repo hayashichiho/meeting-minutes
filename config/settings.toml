@@ -1,7 +1,7 @@
 # app，files.presenters，transcription.model はローカル起動時に読み込む．
 [app]
 timezone = "Asia/Tokyo"
-dry_run = true
+dry_run = false
 database_path = "var/meetings.sqlite3"
 work_dir = "var/work"
 

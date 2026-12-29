@@ -60,13 +60,22 @@ class MeetingStore:
     def start(self, channel_id: str, event: MeetingEvent) -> str:
         return self._apply(channel_id, event, "START")
 
-    def change_presenter(self, channel_id: str, event: MeetingEvent, presenter: Presenter) -> str:
+    def change_presenter(
+        self,
+        channel_id: str,
+        event: MeetingEvent,
+        presenter: Presenter,
+        *,
+        expected_meeting_id: str | None = None,
+    ) -> str:
         if not presenter.id.strip() or not presenter.display_name.strip():
             raise MeetingError("発表者を指定してください．")
-        return self._apply(channel_id, event, "PRESENTER", presenter)
+        return self._apply(channel_id, event, "PRESENTER", presenter, expected_meeting_id)
 
-    def end(self, channel_id: str, event: MeetingEvent) -> str:
-        return self._apply(channel_id, event, "END")
+    def end(
+        self, channel_id: str, event: MeetingEvent, *, expected_meeting_id: str | None = None
+    ) -> str:
+        return self._apply(channel_id, event, "END", expected_meeting_id=expected_meeting_id)
 
     def _apply(
         self,
@@ -74,6 +83,7 @@ class MeetingStore:
         event: MeetingEvent,
         kind: str,
         presenter: Presenter | None = None,
+        expected_meeting_id: str | None = None,
     ) -> str:
         if not channel_id.strip():
             raise MeetingError("操作チャンネルを指定してください．")
@@ -95,7 +105,9 @@ class MeetingStore:
                     prior["event_at_utc"],
                     prior["presenter_id"],
                 )
-                if original != (channel_id, kind, event_at, presenter_id):
+                if original != (channel_id, kind, event_at, presenter_id) or (
+                    expected_meeting_id is not None and prior["meeting_id"] != expected_meeting_id
+                ):
                     raise MeetingError("同じイベントキーが異なる操作に使われています．")
                 return prior["meeting_id"]
 
@@ -118,15 +130,24 @@ class MeetingStore:
                 if active is None or active["channel_id"] != channel_id:
                     raise MeetingError("このチャンネルに進行中の会議がありません．")
                 meeting_id = active["id"]
+                if expected_meeting_id is not None and meeting_id != expected_meeting_id:
+                    raise MeetingError("この操作パネルは別の会議を表示しています．")
                 last_change = db.execute(
-                    """SELECT MAX(event_at_utc) FROM meeting_events
-                       WHERE meeting_id = ? AND kind = 'PRESENTER'""",
+                    """SELECT event_at_utc, presenter_id FROM meeting_events
+                       WHERE meeting_id = ? AND kind = 'PRESENTER'
+                       ORDER BY event_at_utc DESC LIMIT 1""",
                     (meeting_id,),
-                ).fetchone()[0]
+                ).fetchone()
                 if event_at < active["started_at_utc"] or (
-                    last_change is not None and event_at <= last_change
+                    last_change is not None and event_at <= last_change["event_at_utc"]
                 ):
                     raise MeetingError("操作時刻が会議開始または直前の発表と整合しません．")
+                if (
+                    presenter is not None
+                    and last_change is not None
+                    and (presenter.id == last_change["presenter_id"])
+                ):
+                    raise MeetingError("選択した発表者は現在発表中です．")
                 if kind == "END":
                     if event_at == active["started_at_utc"]:
                         raise MeetingError("会議終了は会議開始より後でなければなりません．")
@@ -153,6 +174,15 @@ class MeetingStore:
         with self._transaction() as db:
             row = db.execute(
                 "SELECT * FROM meetings WHERE status = ?", (MeetingStatus.IN_PROGRESS,)
+            ).fetchone()
+            return self._read_meeting(db, row) if row is not None else None
+
+    def get_latest_meeting(self, channel_id: str) -> Meeting | None:
+        with self._transaction() as db:
+            row = db.execute(
+                """SELECT * FROM meetings WHERE channel_id = ?
+                   ORDER BY started_at_utc DESC LIMIT 1""",
+                (channel_id,),
             ).fetchone()
             return self._read_meeting(db, row) if row is not None else None
 

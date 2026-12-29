@@ -2,7 +2,7 @@
 
 Zoomゼミの録音を発表者ごとに分割し，faster-whisper large-v3で文字起こし，研究室のLocal LLMで議事録を生成する．gaborに成果物を保存し，Slackの確認用チャンネルへ下書きを自動投稿する．人間が確認・修正した正式版は手動投稿する．
 
-> Phase 1 の設定読み込み，会議・発表時刻の記録，SQLiteからの復元を実装済み．Slack Botと録音処理は今後のPhaseで実装する．
+> Phase 1 の設定・会議状態管理と，Phase 2 の Slack 操作パネルを実装済み．Slack 実環境での疎通は承認後に確認する．録音処理は今後の Phase で実装する．
 
 ## アーキテクチャ
 
@@ -37,7 +37,7 @@ python -m pytest
 python -m meeting_minutes
 ```
 
-リポジトリのルートで `python -m meeting_minutes` を実行すると，`config/settings.toml` と発表者一覧を検証し，設定されたローカルSQLiteファイルを初期化する．設定内の相対パスはリポジトリルートを基準に解決する．Phase 1 の操作テストには一時DBを使用する．本番接続設定の読み込みは各外部アダプタの実装時に追加する．
+リポジトリのルートで `python -m meeting_minutes` を実行すると，`config/settings.toml` と発表者一覧を検証し，設定されたローカルSQLiteファイルを初期化する．設定内の相対パスはリポジトリルートを基準に解決する．会議操作テストには一時DBを使用する．Slack 操作のモック検証と，承認後の起動手順は [Slack Bot仕様](docs/03_slack_bot.md) を参照する．
 
 GPU環境でのみ必要に応じて `python -m pip install -e '.[asr]'` を実行する．CUDA，CTranslate2，FFmpegの互換性は実行サーバー選定後に確認する．依存関係の導入にはネットワークが必要．
 

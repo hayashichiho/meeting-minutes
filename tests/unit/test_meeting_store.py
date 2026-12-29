@@ -130,6 +130,22 @@ def test_event_requires_aware_timestamps() -> None:
         MeetingEvent("naive", START, START.replace(tzinfo=None))
 
 
+def test_expected_meeting_protects_against_old_panels(tmp_path: Path) -> None:
+    store = MeetingStore(tmp_path / "meetings.sqlite3")
+    first = store.start(CHANNEL, event("first", 0))
+    end = event("end", 5)
+    store.end(CHANNEL, end, expected_meeting_id=first)
+    second = store.start(CHANNEL, event("second", 10))
+
+    assert store.end(CHANNEL, end, expected_meeting_id=first) == first
+    with pytest.raises(MeetingError, match="別の会議"):
+        store.end(CHANNEL, event("old-end", 15), expected_meeting_id=first)
+    with pytest.raises(MeetingError, match="別の会議"):
+        store.change_presenter(CHANNEL, event("old-change", 15), ALICE, expected_meeting_id=first)
+    assert store.get_latest_meeting(CHANNEL).id == second
+    assert store.get_latest_meeting(CHANNEL).presentations == ()
+
+
 def test_concurrent_starts_create_one_active_meeting(tmp_path: Path) -> None:
     store = MeetingStore(tmp_path / "meetings.sqlite3")
     ready = Barrier(2)
