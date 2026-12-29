@@ -1,15 +1,18 @@
 """Local settings and presenter directory."""
 
 import csv
+import os
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from dotenv import dotenv_values
+
 from .meetings import Presenter
 
-_SettingValue = TypeVar("_SettingValue", str, bool)
+_SettingValue = TypeVar("_SettingValue", str, bool, int, list)
 
 
 class SettingsError(ValueError):
@@ -26,12 +29,19 @@ class Settings:
     transcription_model: str
 
 
+@dataclass(frozen=True)
+class StorageSettings:
+    poll_interval_sec: int
+    stable_observations: int
+    extensions: tuple[str, ...]
+
+
 def _get_value(
     config: dict, section: str, key: str, expected_type: type[_SettingValue]
 ) -> _SettingValue:
     table = config.get(section)
     value = table.get(key) if isinstance(table, dict) else None
-    if not isinstance(value, expected_type) or (isinstance(value, str) and not value.strip()):
+    if type(value) is not expected_type or (isinstance(value, str) and not value.strip()):
         raise SettingsError(f"設定項目 {section}.{key} が未指定または不正です．")
     return value
 
@@ -58,15 +68,18 @@ def _load_presenters(path: Path) -> tuple[Presenter, ...]:
     return tuple(presenters.values())
 
 
-def load_settings(project_root: Path) -> Settings:
-    """Load local settings, resolving relative paths from the project root."""
-    root = project_root.resolve()
+def _load_toml(root: Path) -> dict:
     try:
         with (root / "config/settings.toml").open("rb") as file:
-            config = tomllib.load(file)
+            return tomllib.load(file)
     except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
         raise SettingsError("config/settings.toml を読み込めません．") from exc
 
+
+def load_settings(project_root: Path) -> Settings:
+    """Load local settings, resolving relative paths from the project root."""
+    root = project_root.resolve()
+    config = _load_toml(root)
     timezone_name = _get_value(config, "app", "timezone", str)
     try:
         timezone = ZoneInfo(timezone_name)
@@ -81,3 +94,30 @@ def load_settings(project_root: Path) -> Settings:
         presenters=_load_presenters(root / _get_value(config, "files", "presenters", str)),
         transcription_model=_get_value(config, "transcription", "model", str),
     )
+
+
+def load_storage_settings(project_root: Path) -> StorageSettings:
+    config = _load_toml(project_root)
+    interval = _get_value(config, "storage", "poll_interval_sec", int)
+    observations = _get_value(config, "storage", "stable_observations", int)
+    formats = _get_value(config, "storage", "extensions", list)
+    if interval < 1 or observations < 2:
+        raise SettingsError("storageの監視間隔は1秒以上，安定確認回数は2回以上です．")
+    if not formats or any(
+        not isinstance(ext, str) or ext.lower() not in {".m4a", ".mp4"} for ext in formats
+    ):
+        raise SettingsError("storage.extensions には .m4a または .mp4 を指定してください．")
+    return StorageSettings(interval, observations, tuple(ext.lower() for ext in formats))
+
+
+def load_environment(project_root: Path) -> dict[str, str | None]:
+    return {**dotenv_values(project_root / ".env", interpolate=False), **os.environ}
+
+
+def runtime_dry_run(settings: Settings, env: dict[str, str | None]) -> bool:
+    value = (env.get("MEETING_MINUTES_DRY_RUN") or "").strip().lower()
+    if not value:
+        return settings.dry_run
+    if value not in {"true", "false"}:
+        raise SettingsError("MEETING_MINUTES_DRY_RUN に true または false を指定してください．")
+    return value == "true"

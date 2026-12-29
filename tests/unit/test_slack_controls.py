@@ -273,6 +273,7 @@ def test_cli_dry_run_blocks_connect_before_creating_web_client(
     client = Mock()
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(slack_cli, "load_settings", lambda _: Mock(dry_run=True))
+    monkeypatch.setattr(slack_cli, "load_environment", lambda _: {})
     monkeypatch.setattr(slack_cli, "WebClient", client)
     monkeypatch.setattr("sys.argv", ["slack", "--connect", "--publish-panel"])
     with pytest.raises(SystemExit, match="dry_run"):
@@ -284,22 +285,22 @@ def test_cli_connects_with_only_control_channel_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = SimpleNamespace(
-        dry_run=False,
+        dry_run=True,
         database_path=tmp_path / "meetings.sqlite3",
         presenters=PRESENTERS,
         timezone=ZoneInfo("Asia/Tokyo"),
     )
     handler = Mock()
     client = Mock()
-    monkeypatch.setattr(slack_cli, "os", SimpleNamespace(environ={}))
     monkeypatch.setattr(slack_cli, "load_settings", lambda _: settings)
     monkeypatch.setattr(
         slack_cli,
-        "dotenv_values",
+        "load_environment",
         lambda *args, **kwargs: {
             "SLACK_BOT_TOKEN": "example-bot",
             "SLACK_APP_TOKEN": "example-app",
             "SLACK_CONTROL_CHANNEL_ID": CHANNEL,
+            "MEETING_MINUTES_DRY_RUN": "false",
         },
     )
     monkeypatch.setattr(slack_cli, "WebClient", Mock(return_value=client))

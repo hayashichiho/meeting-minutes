@@ -1,7 +1,8 @@
 # app，files.presenters，transcription.model はローカル起動時に読み込む．
+# storage の監視間隔・確認回数・拡張子は録音監視の起動時に読み込む．
 [app]
 timezone = "Asia/Tokyo"
-dry_run = false
+dry_run = true
 database_path = "var/meetings.sqlite3"
 work_dir = "var/work"
 
