@@ -1,1 +1,1 @@
-"""Reserved module for storage; implementation pending."""
+"""Recording discovery, source adapters, and local staging."""

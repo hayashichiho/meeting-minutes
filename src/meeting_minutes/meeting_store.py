@@ -1,12 +1,12 @@
 """SQLite persistence for meeting events and presentation changes."""
 
 import sqlite3
-from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
+from .database import connect, transaction
 from .meetings import Meeting, MeetingError, MeetingEvent, MeetingStatus, Presentation, Presenter
 
 _SCHEMA = """
@@ -42,20 +42,8 @@ class MeetingStore:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(self._connect()) as db:
+        with closing(connect(self.path)) as db:
             db.executescript(_SCHEMA)
-
-    def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys = ON")
-        return db
-
-    @contextmanager
-    def _transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
-        with closing(self._connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            yield db
 
     def start(self, channel_id: str, event: MeetingEvent) -> str:
         return self._apply(channel_id, event, "START")
@@ -92,7 +80,7 @@ class MeetingStore:
         presenter_id = presenter.id if presenter else None
         presenter_name = presenter.display_name if presenter else None
 
-        with self._transaction(write=True) as db:
+        with transaction(self.path, write=True) as db:
             prior = db.execute(
                 """SELECT e.*, m.channel_id FROM meeting_events AS e
                    JOIN meetings AS m ON m.id = e.meeting_id WHERE e.slack_event_key = ?""",
@@ -166,19 +154,19 @@ class MeetingStore:
         return meeting_id
 
     def get_meeting(self, meeting_id: str) -> Meeting | None:
-        with self._transaction() as db:
+        with transaction(self.path) as db:
             row = db.execute("SELECT * FROM meetings WHERE id = ?", (meeting_id,)).fetchone()
             return self._read_meeting(db, row) if row is not None else None
 
     def get_active_meeting(self) -> Meeting | None:
-        with self._transaction() as db:
+        with transaction(self.path) as db:
             row = db.execute(
                 "SELECT * FROM meetings WHERE status = ?", (MeetingStatus.IN_PROGRESS,)
             ).fetchone()
             return self._read_meeting(db, row) if row is not None else None
 
     def get_latest_meeting(self, channel_id: str) -> Meeting | None:
-        with self._transaction() as db:
+        with transaction(self.path) as db:
             row = db.execute(
                 """SELECT * FROM meetings WHERE channel_id = ?
                    ORDER BY started_at_utc DESC LIMIT 1""",

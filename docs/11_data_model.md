@@ -5,14 +5,17 @@
 |---|---|
 | meetings | id, channel_id, status, started_at_utc, ended_at_utc, recording_start_at_utc, offset_source |
 | meeting_events | slack_event_key, meeting_id, kind, event_at_utc, received_at_utc, presenter_id, presenter_name_snapshot |
-| recordings | id, meeting_id, remote_path, size_bytes, mtime, sha256, duration_sec, status |
+| recording_assignments | meeting_id, file_name |
+| recordings | id, meeting_id, remote_path, size_bytes, mtime_ns, sha256, local_path, duration_sec, status |
 | jobs | id, meeting_id, recording_id, stage, status, attempts, last_error, timestamps |
 | artifacts | id, job_id, kind, relative_path, sha256, revision |
 | slack_posts | id, job_id, channel_id, message_ts, status |
 
 Phase 1 では `meetings` と `meeting_events` を作成する．開始・発表者変更・終了を同じイベント台帳に保存し，操作種別をまたいでイベントキーを一意にする．受信時刻は初回の値を保持する．同じ操作の再送には元の会議IDを返す．進行中の会議を1件に制限し，状態更新とイベント記録を同一トランザクションで確定する．
 
-発表区間は確定済みの発表者変更イベントから時刻順に導出し，次の発表の開始，または会議終了を区間の終端とする．初回発表までの時間は発表区間に含めない．発表者を確定せず会議を終了した場合は空の区間一覧を保持する．時刻はUTCで保存し，録音開始との対応は録音処理の段階で検証する．録音指紋，ジョブ段階，成果物版の一意制約は各機能の実装時に定める．
+発表区間は確定済みの発表者変更イベントから時刻順に導出し，次の発表の開始，または会議終了を区間の終端とする．初回発表までの時間は発表区間に含めない．発表者を確定せず会議を終了した場合は空の区間一覧を保持する．時刻はUTCで保存し，録音開始との対応は録音処理の段階で検証する．ジョブ段階と成果物版の一意制約は各機能の実装時に定める．
+
+Phase 3 では手動対応付けとローカルコピーを記録する．録音テーブルでは会議ID，元パス，SHA-256 をそれぞれ一意とする．同じ版を再検出しても行は追加しない．コピー確定時点では録音が `PENDING_MEDIA_VALIDATION`，会議が `WAITING_RECORDING` の状態にあり，音声検証は Phase 4 で行う．録音を次段で使う前に，ローカルコピーのSHA-256を取得時の値と照合する．
 
 ## 会議状態
 IDLE（UI待機）→ IN_PROGRESS → WAITING_RECORDING → QUEUED → PROCESSING → DRAFT_POSTED
