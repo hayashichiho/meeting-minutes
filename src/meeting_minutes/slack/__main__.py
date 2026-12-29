@@ -1,18 +1,16 @@
 """Opt-in Socket Mode entry point for the Slack control panel."""
 
 import argparse
-import os
 from pathlib import Path
 from sqlite3 import Error as SQLiteError
 
-from dotenv import dotenv_values
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackClientError
 
 from ..meeting_store import MeetingStore
-from ..settings import SettingsError, load_settings
+from ..settings import SettingsError, load_environment, load_settings, runtime_dry_run
 from .controls import SlackControls
 
 
@@ -27,9 +25,9 @@ def main() -> None:
     root = Path.cwd()
     try:
         settings = load_settings(root)
-        if settings.dry_run:
+        env = load_environment(root)
+        if runtime_dry_run(settings, env):
             raise SettingsError("app.dry_run が有効です．")
-        env = {**dotenv_values(root / ".env", interpolate=False), **os.environ}
         names = ("SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "SLACK_CONTROL_CHANNEL_ID")
         missing = [name for name in names if not (env.get(name) or "").strip()]
         if missing:

@@ -25,7 +25,7 @@ Slack Bolt for Python の Socket Mode を使う．イベントはDB処理の前�
 
 ローカルでは `python -m pytest tests/unit/test_slack_controls.py` を実行する．一時SQLiteとモックSlackクライアントで会議操作を確認できる．
 
-実環境での確認は，ユーザーが承認済みのテストチャンネルで行う．アプリの Socket Mode と Interactivity を有効にし，`connections:write` の App トークンと `chat:write` の Bot トークンを用意する．Bot をテストチャンネルに追加し，`.env` に `SLACK_APP_TOKEN`，`SLACK_BOT_TOKEN`，`SLACK_CONTROL_CHANNEL_ID`，`SLACK_ALLOWED_USER_IDS`（カンマ区切り）を設定する．操作用パネルで使う発表者一覧を設定し，起動時に適用する `app.dry_run` を `false` にする．[Bolt の Socket Mode 設定](https://docs.slack.dev/tools/bolt-python/concepts/socket-mode/) · [Slack の投稿権限](https://docs.slack.dev/reference/methods/chat.postMessage/)
+実環境での確認は，ユーザーが承認済みのテストチャンネルで行う．アプリの Socket Mode と Interactivity を有効にし，`connections:write` の App トークンと `chat:write` の Bot トークンを用意する．Bot をテストチャンネルに追加し，`.env` に `SLACK_APP_TOKEN`，`SLACK_BOT_TOKEN`，`SLACK_CONTROL_CHANNEL_ID` を設定する．発表者一覧を設定し，実接続を許可する環境の `.env` に `MEETING_MINUTES_DRY_RUN=false` を追加する．[Bolt の Socket Mode 設定](https://docs.slack.dev/tools/bolt-python/concepts/socket-mode/) · [Slack の投稿権限](https://docs.slack.dev/reference/methods/chat.postMessage/)
 
 初回にパネルを投稿する場合は `python -m meeting_minutes.slack --connect --publish-panel` を手元で実行する．既存パネルで運用を再開するときは `python -m meeting_minutes.slack --connect` を使う．テストチャンネルで開始→2人の選択と変更→終了を試し，再起動後に「状態を更新」で録音待ちと時刻が表示されることを確認する．
 

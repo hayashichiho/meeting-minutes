@@ -24,8 +24,19 @@ meeting-output/
 - SFTPで一定間隔（初期案60秒）に監視．gabor常駐プロセス不要．SSHホスト鍵を検証する．
 - ファイルサイズと更新時刻が複数回安定し，ffprobeで再生時間を取得できることを確認．可能なら先生が一時名から確定名へrenameする運用を優先する．安定確認だけで完全性を保証できないことに注意する．
 - 会議終了・録音到着の両方を満たすまで待つ．
-- 会議IDを含むファイル名を第一案とし，既存運用に合わない場合は担当者の明示的な紐付けを行う．ファイル時刻だけで自動確定しない．
+- 監視フォルダ直下の `<会議ID>.m4a` と `<会議ID>.mp4` を対応付け候補とする．別の名前を使う場合や複数候補から選ぶ場合は，担当者がファイル名を指定する．ファイル時刻だけで自動確定しない．
 - ファイルの識別にはパス・サイズ・mtimeと取得後SHA-256を使う．複数候補や差替えは確認を求める．
+
+## Phase 3 の監視と対応付け
+
+- サイズと更新時刻が設定回数だけ連続して一致した通常ファイルを，会議終了後にローカルへ取得する．取得前後に元ファイルの情報を照合し，サイズとSHA-256を記録する．監視再起動後，未取得のファイルは最初から安定確認を行う．
+- 取得済みのコピーは `app.work_dir` 配下の `recordings` に保存し，`PENDING_MEDIA_VALIDATION` として記録する．安定確認は転送元の録音完了を保証しない．再生時間・録音開始時刻・収録範囲を検証するまで，分割や文字起こしには進まない．
+- SFTP の更新時刻はサーバーが返す精度に従う．サイズと更新時刻を維持した差替えは監視のメタデータ照合では検出できないため，確定名へのrename後は元ファイルを置き換えない運用を確認する．
+- `NEEDS_REVIEW` は会議IDと理由を監視コンソールに表示する．複数候補は対応付けを指定して解消できる．取得済み録音の差替えは自動で上書きせず，別途確認する．
+
+模擬フォルダで確認するには，テスト用のDBと作業ディレクトリを設定し，`python -m meeting_minutes.storage watch --local-dir /path/to/test-recordings` を実行する．会議IDと名前が一致しない場合は，`python -m meeting_minutes.storage associate <会議ID> <ファイル名>` で対応付ける．
+
+gabor で確認する場合は，承認後に `.env` の `GABOR_HOST`，`GABOR_PORT`，`GABOR_USERNAME`，`GABOR_SSH_KEY_PATH`，`GABOR_KNOWN_HOSTS_PATH`，`GABOR_RECORDINGS_DIR` と `MEETING_MINUTES_DRY_RUN=false` を設定する．信頼できる経路で確認したサーバーのホスト鍵を known hosts ファイルに用意し，`python -m meeting_minutes.storage watch --connect` を手元で実行する．未登録・不一致のホスト鍵では接続を中止する．[Paramiko のホスト鍵検証](https://docs.paramiko.org/en/stable/api/client.html)
 
 ## 録音開始時刻の扱い
 Slack会議開始時刻と録音実際開始時刻は一致するとは限らない．絶対時刻をUTCでDB保存し，表示はAsia/Tokyoとする．
