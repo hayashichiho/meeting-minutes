@@ -100,6 +100,14 @@ class RecordingStore:
             ).fetchone()
             return self._recording(row) if row is not None else None
 
+    def get_split_ready(self, meeting_id: str) -> Recording | None:
+        with transaction(self.path) as db:
+            row = db.execute(
+                "SELECT * FROM recordings WHERE meeting_id = ? AND status = 'SPLIT_READY'",
+                (meeting_id,),
+            ).fetchone()
+            return self._recording(row) if row is not None else None
+
     def record(self, recording: Recording, assignment: str | None) -> Recording:
         with transaction(self.path, write=True) as db:
             meeting = db.execute(

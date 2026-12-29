@@ -19,6 +19,8 @@ Phase 3 では手動対応付けとローカルコピーを記録する．録音
 
 Phase 4 ではローカルコピーのSHA-256を照合し，全分割結果の確定後に録音を `SPLIT_READY` に更新する．会議の `recording_start_at_utc` と `offset_source`，録音の `duration_sec` を同じトランザクションで保存する．分割後の会議はジョブ連携まで `WAITING_RECORDING` のままとし，取得監視では `SPLIT_READY` の録音を再取得しない．
 
+Phase 5 は会議分の文字起こしマニフェストでローカル完了を示す．版の識別には分割マニフェスト，モデルファイル，推論設定，単語集の指紋を使う．各区間のチェックポイントに WAV と JSON・テキストの SHA-256 を持ち，中断時は照合済み区間から再開する．会議・録音のDB状態はジョブ統合の段階で進める．
+
 ## 会議状態
 IDLE（UI待機）→ IN_PROGRESS → WAITING_RECORDING → QUEUED → PROCESSING → DRAFT_POSTED
 

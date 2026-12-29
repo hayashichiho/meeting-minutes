@@ -25,6 +25,7 @@ max_gpu_workers = 1
 sample_rate = 16000
 include_prelude = false
 media_timeout_sec = 1800
+prompt_max_tokens = 100
 
 [llm]
 timeout_sec = 300
