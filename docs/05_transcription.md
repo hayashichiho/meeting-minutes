@@ -7,6 +7,22 @@
 4. 出力セグメントの相対時刻と会議録音基準時刻を両方保存する．
 5. 発表者単位のテキストとJSONを保存．発表中の質疑は発表者区間に含めるが，発言者個人が同一とは限らない．
 
+## Phase 4 の検証と分割
+
+ローカルで `ffmpeg` と `ffprobe` を利用できる状態で，Phase 3 が取得済みの録音を指定する．録音が完全に到着し，一時停止やファイル分割がなかったことを担当者が確認してから実行する．
+
+```bash
+python -m meeting_minutes.transcription <会議ID> \
+  --recording-start 2026-12-29T13:00:05+09:00 --confirm-recording
+```
+
+録音開始の絶対時刻の代わりに，`--offset-seconds` で「録音開始時刻 − Slack会議開始時刻」を指定できる．録音が5秒後に始まった場合は `--offset-seconds 5`，5秒前なら `--offset-seconds -5` とする．会議開始と録音開始が同時だと確認できた場合は `--offset-seconds 0` を指定する．
+
+- 取得時のSHA-256を照合し，M4AまたはMP4の音声トラック1本を検証する．動画と音声で開始・終了が異なる場合は，実際の音声範囲に全発表区間が入ることを確認する．複数トラック，音声なし，破損，未確定時刻，範囲外の境界では停止する．[ffprobe のストリーム情報](https://ffmpeg.org/ffprobe.html)
+- 元録音を一時PCM WAVにデコードし，FFmpegで発表区間を抽出する．境界は時刻以降の最初のサンプルに揃え，隣接区間で同じ境界を使用する．録音範囲外の境界は切り詰めずにエラーとする．出力はmono PCM 16 bit WAVで，`transcription.sample_rate` の既定は16 kHz．`transcription.include_prelude = true` にすると，録音開始から最初の発表までを `000.wav` に保存する．[FFmpeg の音声トリミング](https://ffmpeg.org/ffmpeg-filters.html#atrim)
+- `app.work_dir` 配下の `segments/<会議ID>/` にWAVと `manifest.json` を保存する．マニフェストにはUTCの録音開始時刻，録音基準秒，音声トラック基準のサンプル位置，入出力のSHA-256を記録する．区間一式の検証後に保存先を確定する．同じ録音と設定で再実行した場合は保存済みの分割結果を照合して再利用する．
+- デコード中は一時PCMと出力WAVの両方を保存できる空き領域が必要．`transcription.media_timeout_sec` はFFmpegまたはffprobeの1回の呼び出しに適用する．
+
 ## モデル設定案
 - model: large-v3
 - device: cuda（CPUフォールバックは明示設定時のみ）

@@ -1,1 +1,1 @@
-"""Reserved module for transcription; implementation pending."""
+"""Recording validation, audio splitting, and transcription."""

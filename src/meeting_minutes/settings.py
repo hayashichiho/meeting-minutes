@@ -36,6 +36,13 @@ class StorageSettings:
     extensions: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class AudioSettings:
+    sample_rate: int
+    include_prelude: bool
+    media_timeout_sec: int
+
+
 def _get_value(
     config: dict, section: str, key: str, expected_type: type[_SettingValue]
 ) -> _SettingValue:
@@ -108,6 +115,18 @@ def load_storage_settings(project_root: Path) -> StorageSettings:
     ):
         raise SettingsError("storage.extensions には .m4a または .mp4 を指定してください．")
     return StorageSettings(interval, observations, tuple(ext.lower() for ext in formats))
+
+
+def load_audio_settings(project_root: Path) -> AudioSettings:
+    config = _load_toml(project_root)
+    sample_rate = _get_value(config, "transcription", "sample_rate", int)
+    config["transcription"].setdefault("include_prelude", False)
+    config["transcription"].setdefault("media_timeout_sec", 1800)
+    include_prelude = _get_value(config, "transcription", "include_prelude", bool)
+    timeout = _get_value(config, "transcription", "media_timeout_sec", int)
+    if sample_rate < 1 or timeout < 1:
+        raise SettingsError("音声のサンプルレートと処理タイムアウトは正の値を指定してください．")
+    return AudioSettings(sample_rate, include_prelude, timeout)
 
 
 def load_environment(project_root: Path) -> dict[str, str | None]:
