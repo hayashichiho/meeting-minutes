@@ -33,20 +33,18 @@ class SlackControls:
         self,
         store: MeetingStore,
         channel_id: str,
-        allowed_users: frozenset[str],
         presenters: tuple[Presenter, ...],
         timezone: ZoneInfo,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        if not channel_id or not allowed_users:
-            raise ValueError("操作チャンネルと許可ユーザーを設定してください．")
+        if not channel_id:
+            raise ValueError("操作チャンネルを設定してください．")
         if not 1 <= len(presenters) <= 100 or any(
             len(presenter.display_name) > 75 or len(presenter.id) > 150 for presenter in presenters
         ):
             raise ValueError("Slackの発表者一覧は1〜100件，名前は75文字以内，IDは150文字以内です．")
         self.store = store
         self.channel_id = channel_id
-        self.allowed_users = allowed_users
         self.presenters = presenters
         self.timezone = timezone
         self.clock = clock
@@ -75,9 +73,6 @@ class SlackControls:
         channel = (body.get("channel") or {}).get("id")
         user = (body.get("user") or {}).get("id")
         if channel != self.channel_id or not user:
-            return
-        if user not in self.allowed_users:
-            self._notify(client, user, "この操作を行う権限がありません．")
             return
 
         message_ts = (body.get("container") or {}).get("message_ts")

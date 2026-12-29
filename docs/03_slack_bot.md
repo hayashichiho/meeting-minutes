@@ -30,6 +30,8 @@ Slack Bolt for Python の Socket Mode を使う．イベントはDB処理の前�
 初回にパネルを投稿する場合は `python -m meeting_minutes.slack --connect --publish-panel` を手元で実行する．既存パネルで運用を再開するときは `python -m meeting_minutes.slack --connect` を使う．テストチャンネルで開始→2人の選択と変更→終了を試し，再起動後に「状態を更新」で録音待ちと時刻が表示されることを確認する．
 
 ## 仮チャンネル投稿
+
+`SLACK_DRAFT_CHANNEL_ID` には，下書き議事録を自動投稿する確認用チャンネルの ID を設定する．操作パネルを置く先は `SLACK_CONTROL_CHANNEL_ID` で設定する．下書き投稿の実装は Phase 7 を予定している．
 - 会議日・会議ID・発表者一覧
 - 「AI生成・未確認」表示，修正後手動で正式投稿する案内
 - 議事録本文（長文は分割またはファイル添付），gabor上の保存先（権限あるユーザー向け）
@@ -37,4 +39,4 @@ Slack Bolt for Python の Socket Mode を使う．イベントはDB処理の前�
 - 正式チャンネルへの自動投稿機能は作らない．
 
 ## 操作制限
-許可されたチャンネル・ユーザーのみ開始/変更/終了可能とする．修正操作（時刻補正・対応付け・再実行）はMVPでは管理用CLIを候補とする．
+`SLACK_CONTROL_CHANNEL_ID` で指定した操作チャンネルでは，パネルを利用できる全員が開始・変更・終了を操作できる．修正操作（時刻補正・対応付け・再実行）はMVPでは管理用CLIを候補とする．

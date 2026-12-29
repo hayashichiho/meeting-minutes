@@ -30,22 +30,13 @@ def main() -> None:
         if settings.dry_run:
             raise SettingsError("app.dry_run が有効です．")
         env = {**dotenv_values(root / ".env", interpolate=False), **os.environ}
-        names = (
-            "SLACK_BOT_TOKEN",
-            "SLACK_APP_TOKEN",
-            "SLACK_CONTROL_CHANNEL_ID",
-            "SLACK_ALLOWED_USER_IDS",
-        )
+        names = ("SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "SLACK_CONTROL_CHANNEL_ID")
         missing = [name for name in names if not (env.get(name) or "").strip()]
         if missing:
             raise SettingsError(f"Slackの設定が未指定です（{', '.join(missing)}）．")
-        allowed_users = frozenset(
-            user.strip() for user in env["SLACK_ALLOWED_USER_IDS"].split(",") if user.strip()
-        )
         controls = SlackControls(
             MeetingStore(settings.database_path),
             env["SLACK_CONTROL_CHANNEL_ID"].strip(),
-            allowed_users,
             settings.presenters,
             settings.timezone,
         )

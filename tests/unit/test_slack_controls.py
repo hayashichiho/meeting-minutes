@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 from zoneinfo import ZoneInfo
 
@@ -28,7 +29,6 @@ def controls(tmp_path: Path) -> SlackControls:
     return SlackControls(
         MeetingStore(tmp_path / "meetings.sqlite3"),
         CHANNEL,
-        frozenset({USER}),
         PRESENTERS,
         ZoneInfo("Asia/Tokyo"),
         lambda: RECEIVED,
@@ -101,7 +101,7 @@ def test_panel_actions_and_state_survive_restart(controls: SlackControls) -> Non
     send(controls, client, END, 9, meeting_id=meeting_id)
 
     reopened = SlackControls(
-        MeetingStore(controls.store.path), CHANNEL, frozenset({USER}), PRESENTERS, controls.timezone
+        MeetingStore(controls.store.path), CHANNEL, PRESENTERS, controls.timezone
     )
     restarted_client = Mock()
     reopened.publish(restarted_client)
@@ -156,11 +156,11 @@ def test_repeated_current_presenter_is_refused_but_later_return_is_recorded(
     ]
 
 
-def test_rejects_unselected_unauthorized_and_bad_timestamp(controls: SlackControls) -> None:
+def test_rejects_unselected_wrong_channel_and_bad_timestamp(controls: SlackControls) -> None:
     client = Mock()
     send(controls, client, START, 1, channel="C999")
-    send(controls, client, START, 1, user="U999")
-    assert "権限" in client.chat_postEphemeral.call_args.kwargs["text"]
+    assert controls.store.get_active_meeting() is None
+    client.chat_update.assert_not_called()
     send(controls, client, START, 1, timestamp="nan")
     assert "操作時刻" in client.chat_postEphemeral.call_args.kwargs["text"]
     assert controls.store.get_active_meeting() is None
@@ -171,6 +171,19 @@ def test_rejects_unselected_unauthorized_and_bad_timestamp(controls: SlackContro
         send(controls, client, CHANGE, 2, meeting_id=meeting_id, presenter=selection)
         assert "発表者一覧" in client.chat_postEphemeral.call_args.kwargs["text"]
     assert controls.store.get_active_meeting().presentations == ()
+
+
+def test_different_users_can_operate_the_panel(controls: SlackControls) -> None:
+    client = Mock()
+    send(controls, client, START, 1, user="U222")
+    meeting_id = controls.store.get_active_meeting().id
+    send(controls, client, CHANGE, 2, meeting_id=meeting_id, presenter="a", user="U333")
+    send(controls, client, END, 3, meeting_id=meeting_id, user="U444")
+
+    meeting = controls.store.get_meeting(meeting_id)
+    assert meeting.status is MeetingStatus.WAITING_RECORDING
+    assert [entry.presenter_id for entry in meeting.presentations] == ["a"]
+    client.chat_postEphemeral.assert_not_called()
 
 
 def test_display_failure_preserves_state_and_refresh_recovers(controls: SlackControls) -> None:
@@ -265,3 +278,36 @@ def test_cli_dry_run_blocks_connect_before_creating_web_client(
     with pytest.raises(SystemExit, match="dry_run"):
         slack_cli.main()
     client.assert_not_called()
+
+
+def test_cli_connects_with_only_control_channel_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = SimpleNamespace(
+        dry_run=False,
+        database_path=tmp_path / "meetings.sqlite3",
+        presenters=PRESENTERS,
+        timezone=ZoneInfo("Asia/Tokyo"),
+    )
+    handler = Mock()
+    client = Mock()
+    monkeypatch.setattr(slack_cli, "os", SimpleNamespace(environ={}))
+    monkeypatch.setattr(slack_cli, "load_settings", lambda _: settings)
+    monkeypatch.setattr(
+        slack_cli,
+        "dotenv_values",
+        lambda *args, **kwargs: {
+            "SLACK_BOT_TOKEN": "example-bot",
+            "SLACK_APP_TOKEN": "example-app",
+            "SLACK_CONTROL_CHANNEL_ID": CHANNEL,
+        },
+    )
+    monkeypatch.setattr(slack_cli, "WebClient", Mock(return_value=client))
+    monkeypatch.setattr(slack_cli, "App", Mock())
+    monkeypatch.setattr(slack_cli, "SocketModeHandler", Mock(return_value=handler))
+    monkeypatch.setattr("sys.argv", ["slack", "--connect"])
+
+    slack_cli.main()
+
+    handler.start.assert_called_once_with()
+    client.chat_postMessage.assert_not_called()
