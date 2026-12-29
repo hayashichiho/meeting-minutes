@@ -182,6 +182,7 @@ class MeetingStore:
         ).fetchall()
         starts = [datetime.fromisoformat(change["event_at_utc"]) for change in changes]
         ended_at = datetime.fromisoformat(row["ended_at_utc"]) if row["ended_at_utc"] else None
+        recording_start = row["recording_start_at_utc"]
         presentations = tuple(
             Presentation(change["presenter_id"], change["presenter_name_snapshot"], start, end)
             for change, start, end in zip(changes, starts, [*starts[1:], ended_at])
@@ -193,4 +194,6 @@ class MeetingStore:
             datetime.fromisoformat(row["started_at_utc"]),
             ended_at,
             presentations,
+            datetime.fromisoformat(recording_start) if recording_start else None,
+            row["offset_source"],
         )

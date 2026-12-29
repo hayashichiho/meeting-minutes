@@ -23,6 +23,8 @@ vad_filter = true
 allow_cpu_fallback = false
 max_gpu_workers = 1
 sample_rate = 16000
+include_prelude = false
+media_timeout_sec = 1800
 
 [llm]
 timeout_sec = 300

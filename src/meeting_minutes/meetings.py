@@ -53,3 +53,5 @@ class Meeting:
     started_at_utc: datetime
     ended_at_utc: datetime | None
     presentations: tuple[Presentation, ...]
+    recording_start_at_utc: datetime | None = None
+    offset_source: str | None = None

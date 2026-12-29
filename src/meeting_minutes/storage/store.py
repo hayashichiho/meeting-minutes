@@ -3,6 +3,7 @@
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 from ..database import connect, transaction
@@ -52,7 +53,10 @@ class RecordingStore:
             return tuple(
                 row["id"]
                 for row in db.execute(
-                    "SELECT id FROM meetings WHERE status = ? ORDER BY started_at_utc",
+                    """SELECT id FROM meetings WHERE status = ? AND NOT EXISTS (
+                           SELECT 1 FROM recordings
+                           WHERE recordings.meeting_id = meetings.id AND status = 'SPLIT_READY'
+                       ) ORDER BY started_at_utc""",
                     (MeetingStatus.WAITING_RECORDING,),
                 )
             )
@@ -142,6 +146,46 @@ class RecordingStore:
                     "パスまたは内容が取得済みの録音と重複しています．"
                 ) from None
         return recording
+
+    def mark_split_ready(
+        self,
+        recording: Recording,
+        start_at_utc: datetime,
+        offset_source: str,
+        duration_sec: float,
+    ) -> None:
+        start = start_at_utc.isoformat(timespec="microseconds")
+        with transaction(self.path, write=True) as db:
+            meeting = db.execute(
+                "SELECT * FROM meetings WHERE id = ?", (recording.meeting_id,)
+            ).fetchone()
+            row = db.execute(
+                "SELECT * FROM recordings WHERE meeting_id = ?", (recording.meeting_id,)
+            ).fetchone()
+            if meeting is None or meeting["status"] != MeetingStatus.WAITING_RECORDING:
+                raise RecordingConflict("会議は録音待ち状態ではありません．")
+            if row is None or self._recording(row) != recording:
+                raise RecordingConflict("分割中に録音の対応付けが変わりました．")
+            if row["status"] == "SPLIT_READY":
+                if (
+                    meeting["recording_start_at_utc"],
+                    meeting["offset_source"],
+                    row["duration_sec"],
+                ) != (start, offset_source, duration_sec):
+                    raise RecordingConflict(
+                        "分割済みの録音に異なる時刻または長さが指定されました．"
+                    )
+                return
+            if row["status"] != "PENDING_MEDIA_VALIDATION":
+                raise RecordingConflict("録音は音声検証待ち状態ではありません．")
+            db.execute(
+                "UPDATE meetings SET recording_start_at_utc = ?, offset_source = ? WHERE id = ?",
+                (start, offset_source, recording.meeting_id),
+            )
+            db.execute(
+                "UPDATE recordings SET duration_sec = ?, status = 'SPLIT_READY' WHERE id = ?",
+                (duration_sec, row["id"]),
+            )
 
     @staticmethod
     def _recording(row: sqlite3.Row) -> Recording:
