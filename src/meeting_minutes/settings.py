@@ -43,6 +43,19 @@ class AudioSettings:
     media_timeout_sec: int
 
 
+@dataclass(frozen=True)
+class ASRSettings:
+    model: str
+    device: str
+    compute_type: str
+    batch_size: int
+    language: str
+    vad_filter: bool
+    allow_cpu_fallback: bool
+    prompt_max_tokens: int
+    vocabulary_path: Path
+
+
 def _get_value(
     config: dict, section: str, key: str, expected_type: type[_SettingValue]
 ) -> _SettingValue:
@@ -127,6 +140,31 @@ def load_audio_settings(project_root: Path) -> AudioSettings:
     if sample_rate < 1 or timeout < 1:
         raise SettingsError("音声のサンプルレートと処理タイムアウトは正の値を指定してください．")
     return AudioSettings(sample_rate, include_prelude, timeout)
+
+
+def load_asr_settings(project_root: Path) -> ASRSettings:
+    config = _load_toml(project_root)
+    model = _get_value(config, "transcription", "model", str)
+    device = _get_value(config, "transcription", "device", str)
+    batch = _get_value(config, "transcription", "batch_size", int)
+    workers = _get_value(config, "transcription", "max_gpu_workers", int)
+    config["transcription"].setdefault("prompt_max_tokens", 100)
+    prompt_max_tokens = _get_value(config, "transcription", "prompt_max_tokens", int)
+    if model != "large-v3" or device not in {"cpu", "cuda"}:
+        raise SettingsError("文字起こしには large-v3 と cpu または cuda を指定してください．")
+    if batch < 1 or workers != 1 or not 0 <= prompt_max_tokens <= 223:
+        raise SettingsError("バッチサイズは1以上，GPUワーカー数は1，プロンプト上限は0〜223です．")
+    return ASRSettings(
+        model,
+        device,
+        _get_value(config, "transcription", "compute_type", str),
+        batch,
+        _get_value(config, "transcription", "language", str),
+        _get_value(config, "transcription", "vad_filter", bool),
+        _get_value(config, "transcription", "allow_cpu_fallback", bool),
+        prompt_max_tokens,
+        project_root.resolve() / _get_value(config, "files", "vocabulary", str),
+    )
 
 
 def load_environment(project_root: Path) -> dict[str, str | None]:
