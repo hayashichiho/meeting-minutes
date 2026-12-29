@@ -1,0 +1,41 @@
+# app，files.presenters，transcription.model はローカル起動時に読み込む．
+[app]
+timezone = "Asia/Tokyo"
+dry_run = true
+database_path = "var/meetings.sqlite3"
+work_dir = "var/work"
+
+[storage]
+poll_interval_sec = 60
+stable_observations = 3
+extensions = [".m4a", ".mp4"]
+# 録音開始とのずれは個別会議で検証・登録する．
+require_confirmed_recording_start = true
+
+[transcription]
+model = "large-v3"
+device = "cuda"
+compute_type = "float16"
+batch_size = 4
+language = "auto"
+vad_filter = true
+allow_cpu_fallback = false
+max_gpu_workers = 1
+sample_rate = 16000
+
+[llm]
+timeout_sec = 300
+temperature = 0.2
+max_attempts = 3
+# 実際のモデルとサーバー設定からコンテキスト上限を確認する．
+# 確認前に固定のトークン上限を想定しない．
+
+[slack]
+auto_post_drafts = true
+auto_post_final = false
+
+[files]
+presenters = "config/presenters.csv"
+vocabulary = "config/vocabulary.txt"
+minutes_template = "config/minutes_template.md"
+llm_system_prompt = "config/llm_system_prompt.md"

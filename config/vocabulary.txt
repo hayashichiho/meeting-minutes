@@ -1,0 +1,7 @@
+# 仮の例．正式な人名・専門用語をユーザーが追加する．
+EARS
+STFT
+TCN
+WSOLA
+Audio Inpainting
+MultiResUNet
