@@ -1,7 +1,945 @@
-# 仮の例．正式な人名・専門用語をユーザーが追加する．
+# 中口研究室 ゼミ議事録・文字起こし用単語集（2027-01-01）
+# 公式メンバー・研究テーマ・業績ページ，および提供された議事録に基づく．
+# 1行1語．#で始まる行はコメントとして扱う．
+
+# 教職員・共同研究者
+中口 俊哉
+中口先生
+Toshiya Nakaguchi
+中条 いづみ
+野村 行弘
+野村先生
+Yukihiro Nomura
+篠﨑 真良
+篠崎
+Masayoshi Shinozaki
+呉 雲紅
+Yunhong Wu
+Ping Xuan
+Li Ziyao
+西 毅
+西先生
+三浦 慶一郎
+笠井 大
+伊藤 彰一
+朝比奈 真由美
+田邊 政裕
+中田 孝明
+高橋 希
+向山 文貴
+林 秀樹
+藤本 浩司
+那須 克宏
+黒田 嘉宏
+臼井 いづみ
+小山 博史
+斉藤 しのぶ
+中島 崇裕
+梅田 翔太
+並木 隆雄
+森田 智
+村上 綾
+
+# 博士課程
+Linman Shen
+Shen
+山田 藍樹
+山田
+Shi Liu
+Liu
+Diego del Aguila
+Diego
+
+# 修士課程
+安藤 颯
+安藤
+大瀧 陽
+大瀧
+金子 慧士
+金子
+根本 大雅
+根本
+Kazi Mosaddequr
+Kazi
+林 知歩
+林
+村山 拳太
+村山
+白井 正真
+白井
+古俣 朝陽
+古俣
+鎌野 紗楓
+鎌野
+
+# 学部・研究生
+下地 琉生
+下地
+山﨑 奏
+山﨑
+山崎
+髙橋 大司朗
+髙橋
+高橋
+長谷川 凛人
+長谷川
+佐藤 祐悟
+佐藤
+松本 実夢
+松本
+十文字 瑛都
+十文字
+史 シャオトン
+Shi
+
+# 研究室・大学・学会
+中口研究室
+千葉大学
+フロンティア医工学センター
+CFME
+医工学コース
+基幹工学専攻
+融合理工学府
+メドテックリンクセンター
+日本VR医学会
+日本コンピュータ外科学会
+日本医用画像工学会
+JAMIT
+SAMIT
+IMQA
+IEEE
+IEEE-EMBS
+APCCAS
+BHI
+SIIT
+専門ゼミ
+進捗ゼミ
+修論
+卒論
+学位論文
+
+# 聴診・呼吸音・医療教育
 EARS
+Educational Augmented Reality Auscultation System
+拡張現実型聴診訓練システム
+仮想聴診器
+模擬患者
+聴診部位
+呼吸状態判別
+呼吸時間推定
+呼吸音同期再生
+呼吸ベルト
+呼吸流量
+吸気
+呼気
+息止め
+正常呼吸音
+異常呼吸音
+連続成分
+断続成分
+副雑音
+捻髪音
+水泡音
+スクォーク
+胸膜摩擦音
+喘鳴
+笛声音
+stridor
+wheeze
+fine crackle
+coarse crackle
+心音
+auscultation
+chest piece
+RFID
+NFC
+
+# 音声・時系列処理
 STFT
+短時間フーリエ変換
+FFT
+スペクトログラム
+メルスペクトログラム
 TCN
+Temporal Convolutional Network
+LSTM
+SVR
+XGBoost
 WSOLA
+Phase Vocoder
+位相ボコーダ
+時間伸縮
+HiFi-GAN
+LSD
+NMF
+非負値行列因子分解
 Audio Inpainting
+Deep Audio Prior
+Deep Image Prior
+DPAI
+DIP
 MultiResUNet
+MultiResBlock
+ResPath
+Harmonic Convolution
+MSS Loss
+
+# 画像処理・生成AI・深層学習
+deblurring
+ブラー除去
+ボケ除去
+ブレ除去
+知識蒸留
+Knowledge Distillation
+データ拡張
+エキスパートモデル
+生成モデル
+拡散モデル
+Diffusion Model
+FLUX
+FLUX.1
+Flux2
+Flux.3
+NAFNet
+ハルシネーション
+偽生成
+誤生成
+忠実度
+推論ステップ
+プロンプト
+セグメンテーション
+Semantic Segmentation
+U-Net
+CNN
+Transformer
+SIFT
+KNN
+RANSAC
+CLAHE
+Frangi Filter
+Hysteresis Thresholding
+アフィン変換
+特徴点マッチング
+画像位置合わせ
+レジストレーション
+モザイキング
+
+# AR・VR・手術支援
+AR
+VR
+XR
+AR-HMD
+HMD
+SLAM
+ハンドトラッキング
+視線計測
+ゾーニング
+拡張現実感
+投影型拡張現実感
+マーカレス
+術中ナビゲーション
+内視鏡外科手術
+腹腔鏡下手術
+トロカール
+鉗子
+術具誤接触
+多眼モザイキング
+マルチセンサトロッカー
+三次元形状復元
+超音波ガイド下穿刺
+in situ
+近赤外光
+皮下静脈
+乳房MRI
+乳がん手術支援
+乳腺拘束
+血管可視化
+ロボット支援手術
+神経血管束
+看護教育シミュレータ
+傷の手当てシミュレータ
+無菌操作
+認知負荷
+
+# 生体計測・救急
+CRT
+Capillary Refill Time
+毛細血管再充満時間
+爪床圧迫テスト
+末梢循環
+血流
+半座位
+二直線近似
+フィッティング
+非接触呼吸計測
+呼吸数推定
+呼吸関心領域
+無呼吸検出
+サーモカメラ
+可視カメラ
+救急車
+
+# 医用画像解析・診断支援
+IVUS
+IVUSCNet
+血管内超音波
+PCI
+経皮的冠動脈形成術
+冠動脈
+血液透析
+HD
+CK-MB
+特徴量シャッフル
+Permutation Importance
+Permutation
+Missing
+SHAP
+マルチタスク学習
+ランダムサーチ
+AUC
+STAS
+Spread Through Air Spaces
+肺癌
+肺がん
+胸部CT
+CT値
+MRI
+MRA
+脳動脈瘤
+膵臓
+肝臓病変
+CAD
+連合学習
+Federated Learning
+ハイパーパラメータ探索
+Random Forest
+
+# 舌画像・東洋医学
+TIAS
+舌画像撮影解析システム
+舌診
+舌色
+舌質
+舌苔
+舌下静脈
+漢方所見
+蛍光撮影
+分光計測
+色校正
+校正色票
+Lab色空間
+L*a*b*
+
+# 学習・実験評価
+Training Loss
+Validation Loss
+過学習
+交差検証
+クロスバリデーション
+アブレーション
+ベースライン
+F1-score
+Precision
+Recall
+再現率
+適合率
+ROC曲線
+RMSE
+MAE
+MSE
+PSNR
+SSIM
+決定係数
+相関係数
+被験者
+症例
+プロトコル
+アノテーション
+
+# 画像処理・画像の前処理
+Image Processing
+画像補正
+画像強調
+画像復元
+Image Restoration
+画像再構成
+Image Reconstruction
+ノイズ除去
+Denoising
+超解像
+Super-Resolution
+画像鮮鋭化
+画像平滑化
+ガウシアンフィルタ
+Gaussian Filter
+メディアンフィルタ
+Median Filter
+バイラテラルフィルタ
+Bilateral Filter
+Non-local Means
+BM3D
+ガウシアンノイズ
+ポアソンノイズ
+インパルスノイズ
+ホワイトノイズ
+モーションブラー
+点像分布関数
+PSF
+MTF
+デコンボリューション
+畳み込み
+逆畳み込み
+カーネル
+フィルタリング
+空間周波数
+フーリエ変換
+逆フーリエ変換
+離散コサイン変換
+DCT
+ウェーブレット変換
+ローパスフィルタ
+ハイパスフィルタ
+エッジ検出
+Sobel
+Canny
+Laplacian
+ヒストグラム
+ヒストグラム平坦化
+Histogram Equalization
+ガンマ補正
+コントラスト
+輝度
+色差
+RGB
+HSV
+CIELAB
+グレースケール
+正規化
+標準化
+閾値処理
+二値化
+大津の二値化
+Otsu
+適応的閾値処理
+モルフォロジー処理
+膨張処理
+収縮処理
+オープニング
+クロージング
+細線化
+スケルトン化
+連結成分
+ラベリング
+Watershed
+領域拡張法
+Region Growing
+Level Set
+テクスチャ解析
+GLCM
+局所二値パターン
+LBP
+補間
+最近傍補間
+バイリニア補間
+バイキュービック補間
+リサンプリング
+ダウンサンプリング
+アップサンプリング
+画素
+ピクセル
+ボクセル
+空間分解能
+時間分解能
+解像度
+アスペクト比
+OpenCV
+scikit-image
+
+# コンピュータビジョン・位置合わせ・三次元処理
+Computer Vision
+画像認識
+画像分類
+物体検出
+Object Detection
+Instance Segmentation
+Panoptic Segmentation
+アノテーションマスク
+バウンディングボックス
+ランドマーク
+特徴抽出
+特徴記述子
+キーポイント
+ORB
+SURF
+AKAZE
+BRISK
+HOG
+SSD
+NCC
+正規化相互相関
+相互情報量
+Mutual Information
+ホモグラフィ
+Homography
+射影変換
+剛体変換
+非剛体変換
+Rigid Registration
+Deformable Registration
+B-spline
+Thin Plate Spline
+ICP
+Iterative Closest Point
+点群
+Point Cloud
+LiDAR
+RGB-D
+深度画像
+Depth Map
+ステレオマッチング
+視差
+オプティカルフロー
+Optical Flow
+カメラキャリブレーション
+内部パラメータ
+外部パラメータ
+レンズ歪み
+歪み補正
+焦点距離
+投影行列
+再投影誤差
+姿勢推定
+Pose Estimation
+PnP
+座標変換
+同次座標
+クォータニオン
+Structure from Motion
+SfM
+Multi-view Stereo
+NeRF
+Gaussian Splatting
+3D Gaussian Splatting
+メッシュ
+ポリゴン
+Marching Cubes
+ボリュームレンダリング
+サーフェスレンダリング
+
+# 深層学習・画像生成モデル
+Deep Learning
+機械学習
+教師あり学習
+教師なし学習
+半教師あり学習
+自己教師あり学習
+弱教師あり学習
+転移学習
+ファインチューニング
+事前学習
+Pre-training
+Fine-tuning
+特徴マップ
+潜在空間
+受容野
+エンコーダ
+デコーダ
+スキップ接続
+残差接続
+プーリング
+Max Pooling
+バッチ正規化
+Batch Normalization
+Layer Normalization
+活性化関数
+ReLU
+Leaky ReLU
+GELU
+Softmax
+シグモイド
+Attention
+Self-Attention
+Cross-Attention
+Multi-Head Attention
+Vision Transformer
+ViT
+Swin Transformer
+ResNet
+DenseNet
+VGG
+EfficientNet
+MobileNet
+DeepLab
+DeepLabv3+
+nnU-Net
+U-Net++
+Attention U-Net
+SegFormer
+YOLO
+Faster R-CNN
+Mask R-CNN
+DETR
+Segment Anything Model
+SAM
+MedSAM
+Foundation Model
+CLIP
+Autoencoder
+VAE
+GAN
+CycleGAN
+Pix2Pix
+StyleGAN
+SRGAN
+ESRGAN
+DDPM
+DDIM
+Stable Diffusion
+Latent Diffusion
+ControlNet
+LoRA
+Restormer
+SwinIR
+Mamba
+Image Inpainting
+欠損補完
+拡散過程
+逆拡散
+ノイズスケジューラ
+Classifier-Free Guidance
+条件付き生成
+データセット
+ミニバッチ
+エポック
+学習率
+オプティマイザ
+Adam
+AdamW
+SGD
+勾配降下法
+勾配消失
+正則化
+Dropout
+Early Stopping
+Loss Function
+Cross Entropy
+Dice Loss
+Focal Loss
+Perceptual Loss
+L1 Loss
+L2 Loss
+PyTorch
+TensorFlow
+MONAI
+CUDA
+GPU
+VRAM
+
+# 医用画像・撮影モダリティ
+Medical Imaging
+医用画像
+医用画像診断
+CT
+Computed Tomography
+コンピュータ断層撮影
+X線
+X線CT
+単純CT
+造影CT
+低線量CT
+腹部CT
+冠動脈CT
+CT angiography
+CTA
+ハンスフィールドユニット
+Hounsfield Unit
+HU
+ウィンドウ幅
+ウィンドウレベル
+Window Width
+Window Level
+スライス
+スライス厚
+ピクセルスペーシング
+ボクセルサイズ
+部分容積効果
+Partial Volume Effect
+アーチファクト
+Artifact
+ビームハードニング
+メタルアーチファクト
+リングアーチファクト
+被ばく線量
+造影剤
+逐次近似再構成
+Filtered Back Projection
+FBP
+Magnetic Resonance Imaging
+磁気共鳴画像法
+核磁気共鳴
+NMR
+T1強調画像
+T2強調画像
+T1-weighted
+T2-weighted
+T1緩和時間
+T2緩和時間
+T2*
+FLAIR
+STIR
+拡散強調画像
+DWI
+ADC
+DTI
+fMRI
+TOF-MRA
+MRCP
+磁場強度
+テスラ
+TR
+TE
+TI
+フリップ角
+パルスシーケンス
+k-space
+RFコイル
+勾配磁場
+Spin Echo
+Gradient Echo
+Fast Spin Echo
+EPI
+脂肪抑制
+パラレルイメージング
+SENSE
+GRAPPA
+圧縮センシング
+Compressed Sensing
+B0
+B1
+超音波
+超音波画像
+Ultrasound
+US
+エコー
+Bモード
+Mモード
+Aモード
+ドプラ法
+カラードプラ
+パワードプラ
+弾性イメージング
+エラストグラフィ
+スペックルノイズ
+音響陰影
+プローブ
+トランスデューサ
+リニアプローブ
+コンベックスプローブ
+内視鏡超音波
+EUS
+気管支内超音波
+EBUS
+OCT
+光干渉断層撮影
+PET
+PET-CT
+SPECT
+核医学
+マンモグラフィ
+トモシンセシス
+病理画像
+デジタル病理
+Whole Slide Image
+WSI
+内視鏡画像
+蛍光内視鏡
+NBI
+ICG
+インドシアニングリーン
+サーモグラフィ
+近赤外イメージング
+NIR
+マルチモーダル画像
+マルチモーダル学習
+画像融合
+
+# 医用画像データ・座標・表示形式
+DICOM
+NIfTI
+PACS
+RIS
+HL7
+FHIR
+SimpleITK
+ITK
+VTK
+3D Slicer
+ImageJ
+Fiji
+pydicom
+NiBabel
+ROI
+関心領域
+Region of Interest
+VOI
+Volume of Interest
+Axial
+Coronal
+Sagittal
+アキシャル
+コロナル
+サジタル
+横断面
+冠状断面
+矢状断面
+MPR
+多断面再構成
+MIP
+最大値投影
+MinIP
+患者座標系
+画像座標系
+ワールド座標系
+匿名化
+マスク画像
+正解ラベル
+Ground Truth
+
+# 医療工学・解剖学・画像診断
+診断支援
+治療支援
+医用画像解析
+CADe
+CADx
+コンピュータ支援診断
+画像誘導治療
+Computer Assisted Surgery
+低侵襲手術
+術前計画
+術中画像
+術後評価
+医用工学
+生体医工学
+医療機器
+生体信号
+バイタルサイン
+腫瘍
+病変
+良性
+悪性
+原発巣
+転移巣
+病理診断
+臨床所見
+臨床的有用性
+予後予測
+合併症
+浸潤
+切除断端
+リンパ節
+胸腔
+腹腔
+肺野
+肺胞
+気管支
+肺動脈
+大動脈
+静脈
+動脈
+毛細血管
+血管壁
+血管径
+血管内腔
+狭窄
+プラーク
+石灰化
+心筋
+心室
+心房
+肝臓
+腎臓
+脾臓
+乳腺
+皮下組織
+神経
+筋肉
+骨格
+組織変形
+生体力学
+有限要素法
+FEM
+超音波穿刺
+針先
+穿刺針
+心電図
+ECG
+脳波
+EEG
+筋電図
+EMG
+脈波
+PPG
+SpO2
+血圧
+心拍数
+呼吸数
+体温
+
+# 画像処理・医用画像評価
+Dice
+Dice Similarity Coefficient
+DSC
+IoU
+Intersection over Union
+Jaccard Index
+Hausdorff Distance
+HD95
+ASSD
+平均対称表面距離
+mAP
+感度
+特異度
+Sensitivity
+Specificity
+Accuracy
+Balanced Accuracy
+混同行列
+偽陽性
+偽陰性
+True Positive
+False Positive
+AUROC
+PR-AUC
+FROC
+PPV
+NPV
+SNR
+信号対雑音比
+CNR
+コントラスト対雑音比
+LPIPS
+FID
+TRE
+Target Registration Error
+FRE
+Fiducial Registration Error
+再現性
+一致度
+ICC
+Bland-Altman
+信頼区間
+標準偏差
+標準誤差
+有意差検定
+p値
+t検定
+Wilcoxon検定
+多重比較
+外部検証
+内部検証
+バリデーション
+データリーク
+クラス不均衡
+
+
+
