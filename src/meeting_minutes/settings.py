@@ -1,6 +1,7 @@
 """Local settings and presenter directory."""
 
 import csv
+import math
 import os
 import tomllib
 from dataclasses import dataclass
@@ -54,6 +55,16 @@ class ASRSettings:
     allow_cpu_fallback: bool
     prompt_max_tokens: int
     vocabulary_path: Path
+
+
+@dataclass(frozen=True)
+class MinutesSettings:
+    timeout_sec: int
+    temperature: float
+    max_attempts: int
+    vocabulary_path: Path
+    template_path: Path
+    system_prompt_path: Path
 
 
 def _get_value(
@@ -164,6 +175,30 @@ def load_asr_settings(project_root: Path) -> ASRSettings:
         _get_value(config, "transcription", "allow_cpu_fallback", bool),
         prompt_max_tokens,
         project_root.resolve() / _get_value(config, "files", "vocabulary", str),
+    )
+
+
+def load_minutes_settings(project_root: Path) -> MinutesSettings:
+    root = project_root.resolve()
+    config = _load_toml(root)
+    attempts = _get_value(config, "llm", "max_attempts", int)
+    timeout = _get_value(config, "llm", "timeout_sec", int)
+    temperature = config["llm"].get("temperature")
+    if (
+        type(temperature) not in (int, float)
+        or not math.isfinite(temperature)
+        or not 0 <= temperature <= 2
+    ):
+        raise SettingsError("llm.temperature は0以上2以下の数値を指定してください．")
+    if timeout < 1 or attempts < 1:
+        raise SettingsError("LLMのタイムアウトと試行上限は1以上を指定してください．")
+    return MinutesSettings(
+        timeout,
+        float(temperature),
+        attempts,
+        root / _get_value(config, "files", "vocabulary", str),
+        root / _get_value(config, "files", "minutes_template", str),
+        root / _get_value(config, "files", "llm_system_prompt", str),
     )
 
 
