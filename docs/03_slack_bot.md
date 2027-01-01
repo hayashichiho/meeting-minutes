@@ -1,37 +1,44 @@
 # Slack Bot仕様
 
-## 操作
-対象チャンネル（設定）に操作パネルを掲示する．参照用のユーザー一覧は config/presenters.csv を使用する．
+## 操作パネル
 
-| 操作 | 動作 |
+操作チャンネルに固定したメッセージの「会議操作パネルを開く」から Modal を開く．開くたびに SQLite から最新の会議を読み込む．会議 ID は画面に表示しない．
+
+通常は `views.open` 1 回で状態を表示する．SQLite のロックを短時間で取得できなかった場合は，読み込み画面を開き，状態取得後に `views.update` を呼ぶ．`expired_trigger_id` の場合は，クリックから API 呼び出しまでの概算時間，会議状態の取得時間，API 呼び出しから応答までの時間をミリ秒でログに記録する．
+
+| 会議状態 | 操作 |
 |---|---|
-| Zoom会議開始 | 会議IDを発行．開始時刻を保存．二重開始は不可 |
-| 発表者選択 | 下書きの選択値のみ変更．時刻は確定しない |
-| 発表者変更 | 選択を確定しイベント時刻を記録．直前の区間を閉じる．初回は最初の発表の開始 |
-| Zoom会議終了 | 終了時刻を保存し，最後の発表区間を閉じる |
+| 会議開始前 | 緑の「会議開始」でクリック時刻を記録する．押し忘れた場合は「開始時刻を手入力」で実際の日時を登録する |
+| 会議中 | 司会者名と発表者名を自由記述で入力する．緑の「登録」と「発表開始」はそれぞれの入力欄の直下にある．氏名を入力してから登録する．司会者名は再登録で上書きできる |
+| 録音待ち | 会議の録音を gabor の指定フォルダに保存する．処理前であれば表示項目の右側から編集できる．「次の会議」で次回の開始画面を表示する |
 
-開始前・終了後の変更は不可．選択中の発表者は確認ボタン押下時の Slack の画面状態から取得する．選択未設定と，現在発表中の発表者への切替は拒否する．他の発表者を挟んだ再登壇は，「発表者変更」の確認ダイアログを通して記録できる．
+「発表開始」を押した時刻を保存し，入力欄をクリアする．現在発表中の発表者を連続登録するとエラーになる．別の発表者を挟んだ再登壇は記録できる．発表履歴は開始時刻順に表示し，最後の発表者には会議中のみ「発表中」と示す．区間の終端は次の発表の開始時刻，最後の発表は会議終了時刻とする．
 
-## 表示
-- 会議ID・状態（待機/会議中/録音待ち/処理中/下書き投稿済み/確認待ち/失敗）
-- 現在の発表者と開始/切替履歴（既定はJST，パネルには発表履歴の直近15件を表示）
-- 会議終了後にgaborへの保存案内
-- エラー時は原因の概要と再処理方法．秘密情報は表示しない．
+司会者と発表者を登録してから，赤い「会議終了」から確認画面を開き，「会議終了を確定」を押す．確定ボタンのクリック時刻を保存し，「録音待ち」を表示する．
+
+## 時刻・発表履歴の編集
+
+発表履歴の各行の右にある「編集」から，氏名・開始時刻を変更し，誤った発表を削除できる．登録し忘れた発表は「発表を追加」で補う．会議の開始・終了時刻は対応する行の右側から編集する．終了ボタンを押し忘れた場合は，会議終了の確認画面から実際の終了時刻を入力できる．録音待ちでは司会者名の右から修正できる．修正後の発表履歴は時刻順に並べ直す．修正は録音処理を開始する前に完了する．分割や生成の確定済み成果物を差し替える操作は提供していない．
+
+日時の表示は日本時間（JST）．手入力は `YYYY-MM-DD HH:MM` 形式で，秒も指定できる．未来の時刻，会議の重複，発表開始の同時刻登録，発表が会議の範囲外になる修正は拒否する．録音開始時刻は録音分割の際に別途確認する．
 
 ## 受信・永続化
-Slack Bolt for Python の Socket Mode を使う．イベントはDB処理の前に ack する．Slack の `action_ts` を UTC の会議時刻として扱い，サーバー受信時刻も保存する．チャンネル，パネルメッセージ，操作ユーザー，操作種別，操作時刻を組み合わせたキーで再送を重複排除する．発表者変更・終了ボタンには対象の会議IDを含め，古いパネルから別の会議への操作を防ぐ．[Slack の操作イベント仕様](https://docs.slack.dev/reference/interaction-payloads/block_actions-payload/)
+
+既存の Slack App を使い，Slack Bolt の Socket Mode で受信する．通常の開始・発表・終了は Slack の `action_ts` を UTC で保存する．手動入力された日時と操作を受け取った時刻は別々に記録する．同じ操作の再送を重複排除し，手動修正や会議操作の画面が古い場合は再入力を促す．Modal を閉じたり Bot を再起動したりしても，保存済みの情報は SQLite に残る．[Slack の操作イベント仕様](https://docs.slack.dev/reference/interaction-payloads/block_actions-payload/) · [Slack の Modal 仕様](https://docs.slack.dev/reference/views/modal-views/)
 
 ## 検証と起動
 
-ローカルでは `python -m pytest tests/unit/test_slack_controls.py` を実行する．一時SQLiteとモックSlackクライアントで会議操作を確認できる．
+ローカルでは `python -m pytest tests/unit/test_slack_controls.py tests/unit/test_meeting_store.py` を実行する．一時 SQLite とモック Slack クライアントで会議操作を確認できる．
 
-実環境での確認は，ユーザーが承認済みのテストチャンネルで行う．アプリの Socket Mode と Interactivity を有効にし，`connections:write` の App トークンと `chat:write` の Bot トークンを用意する．Bot をテストチャンネルに追加し，`.env` に `SLACK_APP_TOKEN`，`SLACK_BOT_TOKEN`，`SLACK_CONTROL_CHANNEL_ID` を設定する．発表者一覧を設定し，実接続を許可する環境の `.env` に `MEETING_MINUTES_DRY_RUN=false` を追加する．[Bolt の Socket Mode 設定](https://docs.slack.dev/tools/bolt-python/concepts/socket-mode/) · [Slack の投稿権限](https://docs.slack.dev/reference/methods/chat.postMessage/)
+実環境での確認は，ユーザーが承認済みのテストチャンネルで行う．既存アプリの Socket Mode と Interactivity，`connections:write` の App トークン，`chat:write` の Bot トークンを使う．`.env` の `SLACK_APP_TOKEN`，`SLACK_BOT_TOKEN`，`SLACK_CONTROL_CHANNEL_ID` を利用する．[Bolt の Socket Mode 設定](https://docs.slack.dev/tools/bolt-python/concepts/socket-mode/)
 
-初回にパネルを投稿する場合は `python -m meeting_minutes.slack --connect --publish-panel` を手元で実行する．既存パネルで運用を再開するときは `python -m meeting_minutes.slack --connect` を使う．テストチャンネルで開始→2人の選択と変更→終了を試し，再起動後に「状態を更新」で録音待ちと時刻が表示されることを確認する．
+1. 既存パネルを使う場合は `MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.slack --connect` で Bot を起動し，旧パネルの「状態を更新」を一度押す．同じメッセージが入口ボタンに切り替わる．
+2. 初回は上のコマンドに `--publish-panel` を追加して入口を投稿する．入口メッセージの「…」メニューからピン留めする．
+3. 入口を開き，開始後に司会者と発表者を登録する．発表行の右の「編集」から修正し，終了を確定する．Modal を開き直して「録音待ち」と修正結果を確認する．
 
 ## 仮チャンネル投稿
 
-`SLACK_DRAFT_CHANNEL_ID` には，下書き議事録を自動投稿する確認用チャンネルの ID を設定する．操作パネルを置く先は `SLACK_CONTROL_CHANNEL_ID` で設定する．下書き投稿の実装は Phase 7 を予定している．
+`SLACK_DRAFT_CHANNEL_ID` には，下書き議事録を自動投稿する確認用チャンネルの ID を設定する．操作パネルを置く先は `SLACK_CONTROL_CHANNEL_ID` で設定する．ジョブによる投稿は [テスト・運用](08_testing_operations.md) を参照する．
 - 会議日・会議ID・発表者一覧
 - 「AI生成・未確認」表示，修正後手動で正式投稿する案内
 - 議事録本文（長文は分割またはファイル添付），gabor上の保存先（権限あるユーザー向け）
@@ -39,4 +46,4 @@ Slack Bolt for Python の Socket Mode を使う．イベントはDB処理の前�
 - 正式チャンネルへの自動投稿機能は作らない．
 
 ## 操作制限
-`SLACK_CONTROL_CHANNEL_ID` で指定した操作チャンネルでは，パネルを利用できる全員が開始・変更・終了を操作できる．修正操作（時刻補正・対応付け・再実行）はMVPでは管理用CLIを候補とする．
+`SLACK_CONTROL_CHANNEL_ID` で指定した操作チャンネルでは，パネルを利用できる全員が開始・変更・終了を操作できる．Modal での手動修正にも同じ操作制限を適用する．録音の対応付けやジョブの再実行は管理用 CLI で行う．
