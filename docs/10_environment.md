@@ -7,17 +7,18 @@
 
 ## 実行環境の選定
 - gaborへのSFTP接続が可能．
-- avogadroのOpen WebUIへの学内ネットワーク/VPN経由の接続が可能．
+- Gemini Developer APIへの外向きHTTPS通信が可能．
 - Slackへの外向きHTTPS/WSS通信が可能．
 - large-v3用GPU・空きVRAMとローカル一時領域がある．
 - DBの永続保存，運用時の常時稼働が可能．
-実測後にGPUの並列度とバッチサイズを決める．avogadroで別途LLMが動くため実行サーバーで30Bモデルをロードしない．
+
+GPUの並列度とバッチサイズは文字起こしの実測に基づいて決める．
 
 ## 検証順序（許可後）
 1. Python・FFmpegのバージョンを確認．
 2. GPU，ドライバ，CUDA/CTranslate2の互換性を確認．
 3. gaborへのSSH/SFTP疎通（読み取りから開始）．
-4. Open WebUI /api/models，短いテストプロンプト（認証情報はログに出さない）．
+4. Gemini APIのモデル情報取得と，固定の短いテスト文による応答確認．[実行手順](06_llm_and_minutes.md)
 5. SlackのテストチャンネルでBot操作と投稿を確認．本番チャンネルで試さない．
 6. 非機密の短い音声処理を試し，最後に長時間録音を試す．
 

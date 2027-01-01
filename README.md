@@ -1,8 +1,8 @@
 # Zoomゼミ議事録自動生成システム（開発スターター）
 
-Zoomゼミの録音を発表者ごとに分割し，faster-whisper large-v3で文字起こし，研究室のLocal LLMで議事録を生成する．gaborに成果物を保存し，Slackの確認用チャンネルへ下書きを自動投稿する．人間が確認・修正した正式版は手動投稿する．
+Zoomゼミの録音を発表者ごとに分割し，faster-whisper large-v3で文字起こし，Gemini Developer APIで議事録を生成する．gaborに成果物を保存し，Slackの確認用チャンネルへ下書きを自動投稿する．人間が確認・修正した正式版は手動投稿する．
 
-> Phase 6 まで実装済み．会議状態の記録，Slack 操作パネル，録音の検出・取得，発表区間の音声分割と文字起こし，Open WebUI 経由での下書き生成を利用できる．ジョブ統合と確認用 Slack への自動投稿は Phase 7 で実装する．
+> Phase 6 まで実装済み．会議状態の記録，Slack 操作パネル，録音の検出・取得，発表区間の音声分割と文字起こし，Gemini Developer API による下書き生成を利用できる．ジョブ統合と確認用 Slack への自動投稿は Phase 7 で実装する．
 
 ## アーキテクチャ
 
@@ -12,7 +12,7 @@ flowchart LR
   G[gabor: 録音の保存先] -->|SFTP取得| W
   W --> A[FFmpeg: 区間分割]
   A --> T[faster-whisper large-v3]
-  T --> L[avogadro: Open WebUI / Local LLM]
+  T -->|時刻付きテキスト| L[Gemini Developer API]
   L --> W
   W -->|成果物保存| G
   W --> D[Slack: 確認用チャンネル]
@@ -20,7 +20,7 @@ flowchart LR
   H --> F[正式チャンネルへ手動投稿]
 ```
 
-gaborは入出力ファイルの保存先のみ．実行サーバーは未定で，avogadroはLLM推論先として利用する．
+gaborは入出力ファイルの保存先．実行サーバーは未定で，音声処理と文字起こしは実行サーバー上で行う．
 
 ## 開発開始
 
@@ -52,7 +52,7 @@ GPU環境でのみ必要に応じて `python -m pip install -e '.[asr]'` を実�
 
 録音監視と手動対応付けの起動方法は [gabor保存・録音同期](docs/04_storage_and_sync.md) を参照する．ローカルコピーの時刻検証，分割，文字起こしは [音声分割・文字起こし](docs/05_transcription.md) を参照する．
 
-確定した文字起こしから下書きを生成する手順は [Local LLMと議事録](docs/06_llm_and_minutes.md) を参照する．
+確定した文字起こしから下書きを生成する手順は [Gemini API と議事録](docs/06_llm_and_minutes.md) を参照する．
 
 ## 資料
 
@@ -63,7 +63,7 @@ GPU環境でのみ必要に応じて `python -m pip install -e '.[asr]'` を実�
 | docs/03_slack_bot.md | Bot操作・状態管理 |
 | docs/04_storage_and_sync.md | gabor監視・ファイル対応付け・時刻同期 |
 | docs/05_transcription.md | 分割・文字起こし・単語集 |
-| docs/06_llm_and_minutes.md | Open WebUI API・議事録出力 |
+| docs/06_llm_and_minutes.md | Gemini API・議事録出力 |
 | docs/07_implementation_plan.md | 段階的な開発手順 |
 | docs/08_testing_operations.md | テスト・障害対応 |
 | docs/09_open_questions.md | 未決定事項 |

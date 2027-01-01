@@ -1,1 +1,1 @@
-"""Open WebUI integration and evidence-linked minutes generation."""
+"""Gemini API integration and evidence-linked minutes generation."""

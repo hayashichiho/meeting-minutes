@@ -11,7 +11,6 @@ dependencies = [
   "python-dotenv>=1.0",
   "slack-bolt>=1.20",
   "paramiko>=3.4",
-  "openai>=1.0",
 ]
 
 [project.optional-dependencies]

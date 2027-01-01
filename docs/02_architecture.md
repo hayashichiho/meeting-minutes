@@ -6,9 +6,9 @@
 | Slack | ボタン操作・状態表示・下書き共有 |
 | 実行サーバー（未定） | Bot，DB，監視，FFmpeg，ASR，LLMクライアント，投稿 |
 | gabor | 先生の録音およびシステム出力の保存先のみ |
-| avogadro | 研究室Open WebUI / OllamaのLLM推論 |
+| Gemini Developer API | 許可された時刻付き文字起こしを要約 |
 
-実行サーバーからgaborへSFTP（候補），avogadroへOpenAI互換API，SlackへBot APIで接続する．gaborには常駐監視プログラムを置かない．
+実行サーバーからgaborへSFTP，Gemini Developer APIへHTTPS，SlackへBot APIで接続する．gaborは既存のファイルサービスを使う．
 
 ## 推奨設計
 - Botプロセス：Slackの操作を即時受理しDB更新．
@@ -33,7 +33,7 @@
 - slack/：画面・イベント・投稿
 - storage/：gabor SFTP，入力監視，成果物
 - transcription/：音声分割・Whisper
-- llm/：Open WebUIクライアント・分割要約
+- llm/：Gemini APIクライアント・分割要約
 - pipeline/：ジョブ管理・再開・状態遷移
 
 実装時はロジックと外部I/Oを分離し，外部アダプタはスタブ化できること．
