@@ -202,6 +202,13 @@ def load_minutes_settings(project_root: Path) -> MinutesSettings:
     )
 
 
+def load_draft_posting(project_root: Path) -> bool:
+    config = _load_toml(project_root)
+    if _get_value(config, "slack", "auto_post_final", bool):
+        raise SettingsError("slack.auto_post_final は false に設定してください．")
+    return _get_value(config, "slack", "auto_post_drafts", bool)
+
+
 def load_environment(project_root: Path) -> dict[str, str | None]:
     return {**dotenv_values(project_root / ".env", interpolate=False), **os.environ}
 

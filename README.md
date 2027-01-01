@@ -2,7 +2,7 @@
 
 Zoomゼミの録音を発表者ごとに分割し，faster-whisper large-v3で文字起こし，Gemini Developer APIで議事録を生成する．gaborに成果物を保存し，Slackの確認用チャンネルへ下書きを自動投稿する．人間が確認・修正した正式版は手動投稿する．
 
-> Phase 6 まで実装済み．会議状態の記録，Slack 操作パネル，録音の検出・取得，発表区間の音声分割と文字起こし，Gemini Developer API による下書き生成を利用できる．ジョブ統合と確認用 Slack への自動投稿は Phase 7 で実装する．
+> Phase 7 まで実装済み．録音検出後の分割・文字起こし・下書き生成をジョブとして再開できる．gabor への保存確認後に処理用コピーを片付け，確認用 Slack へ下書きを投稿する．
 
 ## アーキテクチャ
 
@@ -45,14 +45,16 @@ GPU環境でのみ必要に応じて `python -m pip install -e '.[asr]'` を実�
 
 - .env：認証情報・サーバー・チャンネル・パス（Git管理対象外）
 - config/settings.toml：非機密設定
-- config/presenters.csv：発表者一覧
+- config/presenters.csv：発表者の一覧設定．Slackでの司会者・発表者の登録は名前を手入力する．
 - config/vocabulary.txt：専門用語・人名
-- config/minutes_template.md：議事録テンプレート（仮）
+- config/minutes_template.md：議事録テンプレート
 - config/llm_system_prompt.md：LLMの指示文
 
 録音監視と手動対応付けの起動方法は [gabor保存・録音同期](docs/04_storage_and_sync.md) を参照する．ローカルコピーの時刻検証，分割，文字起こしは [音声分割・文字起こし](docs/05_transcription.md) を参照する．
 
 確定した文字起こしから下書きを生成する手順は [Gemini API と議事録](docs/06_llm_and_minutes.md) を参照する．
+
+録音の取得後にジョブを開始・再開する方法は [テスト・運用](docs/08_testing_operations.md) を参照する．
 
 ## 資料
 

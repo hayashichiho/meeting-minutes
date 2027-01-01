@@ -33,4 +33,29 @@ Gemini API に送信する前に，文字起こしと単語集の外部送信が
 3. 文字起こし，下書き議事録，処理メタデータをgaborの閲覧制限付きフォルダへ保存する．保存先とファイルの確定を検証し，チェックポイントに記録してから，共用サーバー上の入力コピー・WAV・中間成果物・転送用ファイルを削除する．Slackへの自動投稿は確認用チャンネルに限定し，正式版は担当者が確認して手動投稿する．
 4. 処理が失敗または中断した場合は，再開に必要なファイルを権限を限定した一時領域に保持する．担当者が再処理または片付けを判断し，保持期限までに整理する．
 
-Phase 7 のジョブ統合までは担当者が保存結果とローカルの一時ファイルを確認し，手動で片付ける．一時領域の保持期限，バックアップ・スナップショットの対象範囲，gabor側のACLと保存期間・削除方法，確認用Slackチャンネルの参加者は，研究室および管理者と確認する．
+一時領域の保持期限，バックアップ・スナップショットの対象範囲，gabor側のACLと保存期間・削除方法，確認用Slackチャンネルの参加者は，研究室および管理者と確認する．個別の分割・文字起こしコマンドで作成したファイルを片付ける場合は，担当者が保存結果と対象を確認する．
+
+## Phase 7 の実行と再開
+
+録音監視で取得が済み，担当者が録音開始時刻と到着完了・全区間の連続性を確認した会議を指定する．事前に [gaborの設定](04_storage_and_sync.md)，[Geminiの設定](06_llm_and_minutes.md)，ASR モデルを用意し，gabor に閲覧制限付きの `GABOR_OUTPUT_DIR` を作成する．`SLACK_DRAFT_CHANNEL_ID` には操作用と別の確認用チャンネルを指定し，Bot に `chat:write` を付与してそのチャンネルへ追加する．Slack 投稿を伴わない保存では `slack.auto_post_drafts = false` を使う．[Slack の投稿権限と本文の制限](https://docs.slack.dev/reference/methods/chat.postMessage/)
+
+```bash
+MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.pipeline run <会議ID> \
+  --recording-start <タイムゾーン付きの録音開始日時> --confirm-recording --connect
+python -m meeting_minutes.pipeline status <会議ID>
+```
+
+初回は `--offset-seconds` で確認済みの差を指定することもできる．必要に応じて `--model-dir` と `--metadata` を付ける．再開時の録音時刻は SQLite の確認済み情報を使う．ローカルモデルを明示した場合は，再開時も同じ `--model-dir` を指定する．
+
+```bash
+MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.pipeline run <会議ID> --connect
+```
+
+gabor では `<出力フォルダ>/<会議ID>/<議事録の版>/` に保存し，確定名への変更後にファイルの SHA-256 を照合する．途中で中断した場合は，同じ保存先の内容を照合してから続行する．保存確認後はジョブで使った入力コピー，分割 WAV，文字起こし版，下書き版を片付ける．Slack 投稿は gabor に保存済みの下書きを読み直して行う．長い下書きでは確認用チャンネルに抜粋と保存先を載せる．
+
+Slack 投稿の成否が不明な場合は，`status` に表示されるチャンネルで会議 ID を検索して照合する．メッセージが見つかった場合はメッセージリンク末尾の `p` を除き，最後の6桁の前に小数点を入れた時刻を記録する．投稿が存在しないことを確認できた場合は `--no-post-found` で照合結果を記録し，`run` で再開する．
+
+```bash
+python -m meeting_minutes.pipeline resolve-post <会議ID> --message-ts 1760000000.123456
+python -m meeting_minutes.pipeline resolve-post <会議ID> --no-post-found
+```
