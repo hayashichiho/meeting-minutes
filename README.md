@@ -2,7 +2,7 @@
 
 Zoomゼミの録音を発表者ごとに分割し，faster-whisper large-v3で文字起こし，研究室のLocal LLMで議事録を生成する．gaborに成果物を保存し，Slackの確認用チャンネルへ下書きを自動投稿する．人間が確認・修正した正式版は手動投稿する．
 
-> Phase 5 まで実装済み．会議状態の記録，Slack 操作パネル，録音の検出・取得，発表区間の音声分割と文字起こしを利用できる．Local LLM での議事録生成は Phase 6 で実装する．
+> Phase 6 まで実装済み．会議状態の記録，Slack 操作パネル，録音の検出・取得，発表区間の音声分割と文字起こし，Open WebUI 経由での下書き生成を利用できる．ジョブ統合と確認用 Slack への自動投稿は Phase 7 で実装する．
 
 ## アーキテクチャ
 
@@ -51,6 +51,8 @@ GPU環境でのみ必要に応じて `python -m pip install -e '.[asr]'` を実�
 - config/llm_system_prompt.md：LLMの指示文
 
 録音監視と手動対応付けの起動方法は [gabor保存・録音同期](docs/04_storage_and_sync.md) を参照する．ローカルコピーの時刻検証，分割，文字起こしは [音声分割・文字起こし](docs/05_transcription.md) を参照する．
+
+確定した文字起こしから下書きを生成する手順は [Local LLMと議事録](docs/06_llm_and_minutes.md) を参照する．
 
 ## 資料
 

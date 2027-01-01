@@ -1,1 +1,1 @@
-"""Reserved module for llm; implementation pending."""
+"""Open WebUI integration and evidence-linked minutes generation."""
