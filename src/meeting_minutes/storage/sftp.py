@@ -1,4 +1,4 @@
-"""Read-only Paramiko adapter with explicit host-key verification."""
+"""Paramiko connections and recording reads with explicit host-key verification."""
 
 import stat
 from collections.abc import Iterator
@@ -95,7 +95,7 @@ class SFTPRecordingSource:
 
 
 @contextmanager
-def connect_sftp(settings: SFTPSettings) -> Iterator[SFTPRecordingSource]:
+def open_sftp(settings: SFTPSettings) -> Iterator[SFTPClient]:
     with SSHClient() as ssh:
         ssh.load_host_keys(str(settings.known_hosts))
         ssh.set_missing_host_key_policy(RejectPolicy())
@@ -112,4 +112,10 @@ def connect_sftp(settings: SFTPSettings) -> Iterator[SFTPRecordingSource]:
         )
         with ssh.open_sftp() as sftp:
             sftp.get_channel().settimeout(30)
-            yield SFTPRecordingSource(sftp, settings.recordings_dir)
+            yield sftp
+
+
+@contextmanager
+def connect_sftp(settings: SFTPSettings) -> Iterator[SFTPRecordingSource]:
+    with open_sftp(settings) as sftp:
+        yield SFTPRecordingSource(sftp, settings.recordings_dir)
