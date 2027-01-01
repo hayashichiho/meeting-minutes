@@ -40,7 +40,7 @@ MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.llm \
   <会議ID> --transcript-revision <文字起こしの版> --connect
 ```
 
-確認済みの会議情報は `--metadata <JSONファイル>` で渡せる．文字列の `meeting_name`，`sender_grade`，`sender_name`，`chair` と，氏名のグループを配列にした `attendees`，`absentees` を受け付ける．省略された出欠・司会・投稿者は「要確認」とする．テンプレートを編集するときは，発表者ブロックの開始・終了マーカーと各項目のプレースホルダーを保持する．
+確認済みの会議情報は `--metadata <JSONファイル>` で渡せる．文字列の `meeting_name`，`sender_grade`，`sender_name`，`chair` と，氏名のグループを配列にした `attendees`，`absentees` を受け付ける．Slack に司会者名が登録されていればその名前を使う．未登録の場合は確認済み情報の `chair` を参照し，情報がなければ「要確認」とする．出欠・投稿者も情報がなければ「要確認」とする．テンプレートを編集するときは発表者ブロックの開始・終了マーカーと各項目のプレースホルダーを保持する．
 
 ## 生成と保存
 

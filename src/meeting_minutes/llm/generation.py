@@ -116,6 +116,8 @@ class MinutesWriter:
             "temperature": self.minutes.temperature,
             "budget": asdict(self.budget),
         }
+        if meeting.chair_name is not None:
+            plan["chair_sha256"] = fingerprint(meeting.chair_name)
         revision = fingerprint(plan)
         directory = self.settings.work_dir / "minutes" / meeting_id / revision
         parts = directory / "parts"
