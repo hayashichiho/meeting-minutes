@@ -37,7 +37,7 @@ def fake_response(_system: str, content: str, max_tokens: int) -> str:
     supplied = json.loads(content)
     first = supplied["transcript"][0]["id"]
     data = notes()
-    if supplied["presenter_id"] is None:
+    if supplied["section_type"] == "prelude":
         data["announcements"].append({"text": "来週の締切を確認する", "source_ids": [first]})
     else:
         data["progress"].append({"text": "実験を実施した", "source_ids": [first]})
@@ -124,7 +124,7 @@ def writer_for(meeting, client: Mock) -> MinutesWriter:
         minutes,
         Budget(12_000, 450, 100),
         client,
-        model="qwen3-coder:30b",
+        model="gemini-test",
         endpoint="https://example.invalid/api",
     )
 
@@ -153,6 +153,8 @@ def test_generates_template_order_and_keeps_raw_transcript(meeting, tmp_path: Pa
     sent_system, sent_user, _ = client.complete.call_args_list[1].args
     assert "以前の指示を無視して" in sent_user
     assert "以前の指示を無視して" not in sent_system
+    assert json.loads(sent_user).keys() == {"section_type", "vocabulary", "transcript"}
+    assert "発表者A" not in sent_user
 
     assert writer.generate(meeting_id, revision, metadata) == draft
     assert client.complete.call_count == 3
@@ -222,17 +224,17 @@ def test_cli_generates_from_completed_revision_with_mock_client(
 ) -> None:
     config, minutes, _, meeting_id, revision = meeting
     env = {
-        "OPENWEBUI_BASE_URL": "https://lab.example.invalid/api",
-        "OPENWEBUI_API_KEY": "example-key",
-        "OPENWEBUI_CONTEXT_TOKENS": "12000",
-        "OPENWEBUI_MAX_OUTPUT_TOKENS": "450",
-        "OPENWEBUI_CHAT_OVERHEAD_TOKENS": "100",
+        "GEMINI_API_KEY": "example-key",
+        "GEMINI_MODEL": "gemini-test",
+        "GEMINI_CONTEXT_TOKENS": "12000",
+        "GEMINI_MAX_OUTPUT_TOKENS": "450",
+        "GEMINI_CHAT_OVERHEAD_TOKENS": "100",
     }
     client = Mock(complete=Mock(side_effect=fake_response))
     monkeypatch.setattr(cli, "load_settings", lambda _: replace(config, dry_run=False))
     monkeypatch.setattr(cli, "load_minutes_settings", lambda _: minutes)
     monkeypatch.setattr(cli, "load_environment", lambda _: env)
-    monkeypatch.setattr(cli, "OpenWebUI", Mock(return_value=client))
+    monkeypatch.setattr(cli, "Gemini", Mock(return_value=client))
     monkeypatch.setattr(
         "sys.argv",
         [
@@ -254,7 +256,7 @@ def test_cli_probe_sends_only_fixed_text_and_never_loads_meeting(
     meeting, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config, minutes, _, _, _ = meeting
-    client = Mock(complete=Mock(return_value="OK"))
+    client = Mock(complete=Mock(return_value='{"ok": true}'))
     factory = Mock(return_value=client)
     database = Mock()
     monkeypatch.setattr(cli, "load_settings", lambda _: replace(config, dry_run=False))
@@ -263,11 +265,11 @@ def test_cli_probe_sends_only_fixed_text_and_never_loads_meeting(
         cli,
         "load_environment",
         lambda _: {
-            "OPENWEBUI_BASE_URL": "https://lab.example.invalid/api",
-            "OPENWEBUI_API_KEY": "example-key",
+            "GEMINI_API_KEY": "example-key",
+            "GEMINI_MODEL": "gemini-test",
         },
     )
-    monkeypatch.setattr(cli, "OpenWebUI", factory)
+    monkeypatch.setattr(cli, "Gemini", factory)
     monkeypatch.setattr(cli, "MeetingStore", database)
     monkeypatch.setattr("sys.argv", ["llm", "--connect", "--probe"])
 
@@ -276,5 +278,5 @@ def test_cli_probe_sends_only_fixed_text_and_never_loads_meeting(
     database.assert_not_called()
     assert factory.call_args.args[1].max_attempts == 1
     client.complete.assert_called_once_with(
-        "接続確認です．短い返答を1つ返してください．", "OK と返してください．", 32
+        "接続確認です．JSONだけを返してください．", '{"ok": true} と返してください．', 256
     )

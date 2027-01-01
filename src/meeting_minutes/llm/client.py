@@ -1,16 +1,19 @@
-"""Authenticated, bounded Open WebUI client and injectable transport."""
+"""Authenticated, bounded Gemini API client and injectable transport."""
 
 import json
+import re
 import ssl
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from http.client import HTTPException
 from time import sleep
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from ..settings import MinutesSettings, SettingsError
+
+GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta"
+_MODEL_ID = re.compile(r"gemini-[a-zA-Z0-9][a-zA-Z0-9._-]*")
 
 
 class MinutesError(ValueError):
@@ -18,39 +21,23 @@ class MinutesError(ValueError):
 
 
 @dataclass(frozen=True)
-class OpenWebUISettings:
-    base_url: str
+class GeminiSettings:
     api_key: str = field(repr=False)
-    model: str = "qwen3-coder:30b"
+    model: str
 
     @classmethod
-    def from_environment(cls, env: dict[str, str | None]) -> "OpenWebUISettings":
-        url = (env.get("OPENWEBUI_BASE_URL") or "").strip()
-        key = (env.get("OPENWEBUI_API_KEY") or "").strip()
-        model = (env.get("OPENWEBUI_MODEL") or cls.model).strip()
-        allow_http = (env.get("ALLOW_INSECURE_OPENWEBUI_HTTP") or "false").strip().lower()
-        try:
-            parsed = urlsplit(url)
-            port = parsed.port
-        except ValueError:
-            raise SettingsError("OPENWEBUI_BASE_URL が不正です．") from None
+    def from_environment(cls, env: dict[str, str | None]) -> "GeminiSettings":
+        key = (env.get("GEMINI_API_KEY") or "").strip()
+        model = (env.get("GEMINI_MODEL") or "").strip().removeprefix("models/")
         if (
-            parsed.scheme not in {"https", "http"}
-            or not parsed.hostname
-            or not parsed.path.rstrip("/").endswith("/api")
-            or parsed.username is not None
-            or parsed.password is not None
-            or parsed.query
-            or parsed.fragment
-            or port == 0
-            or any(char.isspace() for char in url)
+            not key
+            or not key.isascii()
+            or any(not char.isprintable() or char.isspace() for char in key)
         ):
-            raise SettingsError("OPENWEBUI_BASE_URL に Open WebUI の /api を指定してください．")
-        if parsed.scheme == "http" and allow_http != "true":
-            raise SettingsError("HTTP 接続には管理者の許可と明示設定が必要です．")
-        if not key or not model or "\r" in key or "\n" in key:
-            raise SettingsError("Open WebUI の API キーとモデルを設定してください．")
-        return cls(url.rstrip("/"), key, model)
+            raise SettingsError("GEMINI_API_KEY を設定してください．")
+        if not _MODEL_ID.fullmatch(model):
+            raise SettingsError("GEMINI_MODEL に Gemini API のモデル ID を設定してください．")
+        return cls(key, model)
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -58,10 +45,10 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-class OpenWebUI:
+class Gemini:
     def __init__(
         self,
-        connection: OpenWebUISettings,
+        connection: GeminiSettings,
         settings: MinutesSettings,
         *,
         open_request: Callable | None = None,
@@ -74,14 +61,14 @@ class OpenWebUI:
 
     def _request(self, endpoint: str, payload: dict | None = None) -> dict:
         headers = {
-            "Authorization": f"Bearer {self.connection.api_key}",
+            "X-Goog-Api-Key": self.connection.api_key,
             "Accept": "application/json",
         }
         body = None
         if payload is not None:
             headers["Content-Type"] = "application/json"
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        request = Request(self.connection.base_url + endpoint, data=body, headers=headers)
+        request = Request(GEMINI_API_URL + endpoint, data=body, headers=headers)
         limit = 16 * 1024 * 1024
         for attempt in range(self.settings.max_attempts):
             try:
@@ -91,10 +78,10 @@ class OpenWebUI:
                 exc.close()
                 status = exc.code
                 retry = status in {408, 429} or 500 <= status < 600
-                message = f"Open WebUI が HTTP {status} を返しました．"
+                message = f"Gemini API が HTTP {status} を返しました．"
             except (URLError, OSError, HTTPException) as exc:
                 retry = not isinstance(getattr(exc, "reason", exc), ssl.SSLError)
-                message = "Open WebUI との通信に失敗しました．"
+                message = "Gemini API との通信に失敗しました．"
             else:
                 try:
                     if len(response_bytes) > limit:
@@ -104,47 +91,71 @@ class OpenWebUI:
                         raise TypeError
                     return result
                 except (TypeError, UnicodeError, ValueError):
-                    raise MinutesError("Open WebUI の応答形式が不正です．") from None
+                    raise MinutesError("Gemini API の応答形式が不正です．") from None
             if not retry or attempt + 1 == self.settings.max_attempts:
                 raise MinutesError(message) from None
             self._pause(min(2 ** min(attempt, 3), 8))
-        raise MinutesError("Open WebUI の試行上限に達しました．")
+        raise MinutesError("Gemini API の試行上限に達しました．")
 
     def check_model(self) -> None:
-        models = self._request("/models").get("data")
-        if not isinstance(models, list) or not any(
-            isinstance(item, dict) and item.get("id") == self.connection.model for item in models
+        name = f"models/{self.connection.model}"
+        model = self._request(f"/{name}")
+        methods = model.get("supportedGenerationMethods")
+        if (
+            model.get("name") != name
+            or not isinstance(methods, list)
+            or "generateContent" not in methods
         ):
-            raise MinutesError("Open WebUI から設定されたモデル ID を確認できません．")
+            raise MinutesError("設定した Gemini モデルでテキスト生成を利用できません．")
 
     def complete(self, system: str, content: str, max_output_tokens: int) -> str:
         response = self._request(
-            "/chat/completions",
+            f"/models/{self.connection.model}:generateContent",
             {
-                "model": self.connection.model,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": content},
-                ],
-                "stream": False,
-                "temperature": self.settings.temperature,
-                "max_tokens": max_output_tokens,
-                "tool_ids": [],
+                "systemInstruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": content}]}],
+                "generationConfig": {
+                    "temperature": self.settings.temperature,
+                    "maxOutputTokens": max_output_tokens,
+                    "responseMimeType": "application/json",
+                },
             },
         )
         try:
-            choice = response["choices"][0]
-            message = choice["message"]
-            text = message["content"]
-            if (
-                len(response["choices"]) != 1
-                or choice["finish_reason"] != "stop"
-                or message.get("tool_calls")
-                or message.get("function_call")
-                or not isinstance(text, str)
-                or not text.strip()
-            ):
+            feedback = response.get("promptFeedback")
+            if feedback and feedback.get("blockReason"):
+                raise MinutesError("Gemini API が入力をブロックしました．")
+            candidates = response["candidates"]
+            if not isinstance(candidates, list) or len(candidates) != 1:
                 raise ValueError
-        except (AttributeError, IndexError, KeyError, TypeError, ValueError):
-            raise MinutesError("Open WebUI の議事録応答が空，未完了，または不正です．") from None
-        return text
+            candidate = candidates[0]
+            reason = candidate.get("finishReason")
+            if reason == "MAX_TOKENS":
+                raise MinutesError("Gemini API の応答が出力上限で打ち切られました．")
+            if reason != "STOP":
+                raise ValueError
+            parts = candidate["content"]["parts"]
+            if not isinstance(parts, list):
+                raise TypeError
+            visible = []
+            for part in parts:
+                if not isinstance(part, dict) or part.keys() - {
+                    "text",
+                    "thought",
+                    "thoughtSignature",
+                }:
+                    raise ValueError
+                if part.get("thought") is True:
+                    continue
+                text = part["text"]
+                if not isinstance(text, str):
+                    raise TypeError
+                visible.append(text)
+            result = "".join(visible)
+            if not result.strip():
+                raise ValueError
+        except MinutesError:
+            raise
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise MinutesError("Gemini API の議事録応答が空，未完了，または不正です．") from None
+        return result

@@ -1,6 +1,7 @@
-"""Opt-in Open WebUI model check and generation from local transcripts."""
+"""Opt-in Gemini API model check and generation from local transcripts."""
 
 import argparse
+import json
 from dataclasses import replace
 from pathlib import Path
 from sqlite3 import Error as SQLiteError
@@ -13,19 +14,21 @@ from ..settings import (
     load_settings,
     runtime_dry_run,
 )
-from .client import MinutesError, OpenWebUI, OpenWebUISettings
+from .client import GEMINI_API_URL, Gemini, GeminiSettings, MinutesError
 from .generation import MinutesWriter
 from .summarize import Budget
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Open WebUI で議事録の下書きを生成する")
+    parser = argparse.ArgumentParser(description="Gemini API で議事録の下書きを生成する")
     parser.add_argument("meeting_id", nargs="?")
     parser.add_argument("--transcript-revision", help="確定済み文字起こしの版")
     parser.add_argument("--metadata", type=Path, help="出欠・司会などの確認済み情報の JSON")
-    parser.add_argument("--connect", action="store_true", help="許可済みの Open WebUI へ接続する")
+    parser.add_argument("--connect", action="store_true", help="許可済みの Gemini API へ接続する")
     checks = parser.add_mutually_exclusive_group()
-    checks.add_argument("--check-model", action="store_true", help="設定モデルの一覧確認のみ行う")
+    checks.add_argument(
+        "--check-model", action="store_true", help="設定モデルがテキスト生成に対応するか確認する"
+    )
     checks.add_argument(
         "--probe", action="store_true", help="固定のテスト文でモデルの推論を確認する"
     )
@@ -45,17 +48,24 @@ def main() -> None:
         if runtime_dry_run(settings, env):
             raise SettingsError("app.dry_run が有効です．")
         minutes = load_minutes_settings(root)
-        connection = OpenWebUISettings.from_environment(env)
-        client = OpenWebUI(connection, replace(minutes, max_attempts=1) if args.probe else minutes)
+        connection = GeminiSettings.from_environment(env)
+        client = Gemini(connection, replace(minutes, max_attempts=1) if args.probe else minutes)
         if args.check_model:
             client.check_model()
-            print("Open WebUI に設定されたモデル ID を確認しました．")
+            print("Gemini API に設定されたモデル ID を確認しました．")
             return
         if args.probe:
-            client.complete(
-                "接続確認です．短い返答を1つ返してください．", "OK と返してください．", 32
+            result = client.complete(
+                "接続確認です．JSONだけを返してください．", '{"ok": true} と返してください．', 256
             )
-            print("Open WebUI のモデルから応答を確認しました．")
+            try:
+                if json.loads(result) != {"ok": True}:
+                    raise ValueError
+            except ValueError:
+                raise MinutesError(
+                    "Gemini API から接続確認用の応答を取得できませんでした．"
+                ) from None
+            print("Gemini API のモデルから応答を確認しました．")
             return
 
         writer = MinutesWriter(
@@ -65,7 +75,7 @@ def main() -> None:
             Budget.from_environment(env),
             client,
             model=connection.model,
-            endpoint=connection.base_url,
+            endpoint=GEMINI_API_URL,
         )
         draft = writer.generate(args.meeting_id, args.transcript_revision, args.metadata)
         print(
