@@ -13,7 +13,7 @@ from ..llm.generation import MinutesWriter
 from ..llm.inputs import read_metadata
 from ..meeting_store import MeetingStore
 from ..meetings import MeetingStatus
-from ..storage.archive import SFTPArchive, hashes
+from ..storage.archive import Archive, hashes
 from ..storage.source import is_file_name
 from ..storage.store import Recording, RecordingConflict, RecordingStore
 from ..transcription.artifacts import sha256_file
@@ -35,7 +35,7 @@ class Pipeline:
         splitter: AudioSplitter,
         transcriber: TranscriptWriter,
         writer: MinutesWriter,
-        archive: SFTPArchive,
+        archive: Archive,
         poster: DraftPoster | None,
     ) -> None:
         self.meetings = meetings

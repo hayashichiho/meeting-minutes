@@ -110,7 +110,13 @@ class RecordingStore:
             ).fetchone()
             return self._recording(row) if row is not None else None
 
-    def record(self, recording: Recording, assignment: str | None) -> Recording:
+    def record(
+        self,
+        recording: Recording,
+        assignment: str | None,
+        *,
+        on_store: Callable[[sqlite3.Connection], None] | None = None,
+    ) -> Recording:
         with transaction(self.path, write=True) as db:
             meeting = db.execute(
                 "SELECT status FROM meetings WHERE id = ?", (recording.meeting_id,)
@@ -136,6 +142,8 @@ class RecordingStore:
                 existing = self._recording(prior)
                 if existing != recording:
                     raise RecordingConflict("取得済みの録音と異なるファイルです．")
+                if on_store is not None:
+                    on_store(db)
                 return existing
             try:
                 db.execute(
@@ -155,6 +163,8 @@ class RecordingStore:
                 raise RecordingConflict(
                     "パスまたは内容が取得済みの録音と重複しています．"
                 ) from None
+            if on_store is not None:
+                on_store(db)
         return recording
 
     def mark_split_ready(
