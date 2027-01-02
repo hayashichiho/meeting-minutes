@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ..database import connect, transaction
 from ..meetings import MeetingStatus
-from ..slack import SLACK_TIMESTAMP
+from .drafts import SLACK_TIMESTAMP
 
 
 class PipelineError(ValueError):

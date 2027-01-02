@@ -1,0 +1,226 @@
+/* Standalone page layout */
+:root { color-scheme: light dark; }
+body { margin: 0; padding: 24px; background: light-dark(#eef1f5,#10151b); }
+
+#seminar-v4 { max-width: 1060px; margin: 0 auto; }
+
+#seminar-v4 .generate-action { margin-top: 9px; }
+
+#seminar-v4 .doc-actions { margin: 0; }
+
+@media (max-width: 650px) { body { padding: 8px; } }
+
+#seminar-v4{--fg:light-dark(#222a33,#e6eaf0);--muted:light-dark(#657180,#a3adba);--bg:light-dark(#f5f7fa,#161b22);--surface:light-dark(#fff,#202730);--line:light-dark(#e0e5eb,#394452);--accent:#315eac;--accentText:light-dark(#2853a0,#9dbdff);--soft:light-dark(#edf3fd,#293c59);--green:light-dark(#27765a,#8bd3b1);--greenBg:light-dark(#eaf5ef,#243d32);--red:light-dark(#ab4545,#f1a5a5);font:14px/1.5 system-ui,-apple-system,'Noto Sans JP',sans-serif;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+
+#seminar-v4 *{box-sizing:border-box}
+
+#seminar-v4 [hidden]{display:none!important}
+
+#seminar-v4 h1,#seminar-v4 h2,#seminar-v4 h3,#seminar-v4 p{margin:0}
+
+#seminar-v4 button,#seminar-v4 input,#seminar-v4 textarea{font:inherit;color:inherit}
+
+#seminar-v4 button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px;min-height:38px;border:1px solid var(--line);background:var(--surface);border-radius:7px;font-weight:500;white-space:nowrap}
+
+#seminar-v4 button:hover:not(:disabled){background:var(--soft)}
+
+#seminar-v4 button:disabled{opacity:.5;cursor:not-allowed}
+
+#seminar-v4 button.primary{color:#fff;background:var(--accent);border-color:var(--accent)}
+
+#seminar-v4 button.primary:hover:not(:disabled){background:#264d93}
+
+#seminar-v4 button.danger{color:var(--red);border-color:var(--red)}
+
+#seminar-v4 button.ghost{background:transparent;border-color:transparent;color:var(--muted);padding:6px 8px;min-height:32px}
+
+#seminar-v4 input,#seminar-v4 textarea{width:100%;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:10px 12px;outline-offset:2px}
+
+#seminar-v4 input::placeholder{color:var(--muted)}
+
+#seminar-v4 svg{width:16px;height:16px;flex-shrink:0}
+
+#seminar-v4 .top{background:var(--surface);display:flex;align-items:center;justify-content:space-between;padding:16px 23px;border-bottom:1px solid var(--line)}
+
+#seminar-v4 .brand{display:flex;align-items:center;gap:11px}
+
+#seminar-v4 .mark{background:var(--accent);color:white;width:38px;height:38px;border-radius:10px;display:grid;place-items:center}
+
+#seminar-v4 .mark svg{width:22px;height:22px}
+
+#seminar-v4 .brand strong{font-size:16px;font-weight:600}
+
+#seminar-v4 .micro{color:var(--muted);font-size:12px}
+
+#seminar-v4 .nav{display:flex;gap:25px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+
+#seminar-v4 .nav button{background:none;border:0;border-radius:0;border-bottom:2px solid transparent;color:var(--muted);padding:13px 2px}
+
+#seminar-v4 .nav button.active{color:var(--accentText);border-bottom-color:var(--accent)}
+
+#seminar-v4 main{padding:24px;min-width:0}
+
+#seminar-v4 h1{font-size:25px;font-weight:650;letter-spacing:-.025em}
+
+#seminar-v4 .heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:17px}
+
+#seminar-v4 .status{display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border-radius:20px;font-size:12px;color:var(--green);background:var(--greenBg);white-space:nowrap}
+
+#seminar-v4 .status.wait{color:var(--muted);background:var(--bg)}
+
+#seminar-v4 .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+#seminar-v4 .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+
+#seminar-v4 .meeting{max-width:800px;margin:auto}
+
+#seminar-v4 .section{padding:19px 23px;border-bottom:1px solid var(--line)}
+
+#seminar-v4 .section:last-child{border-bottom:0}
+
+#seminar-v4 .section h2{font-size:15px;font-weight:600;margin-bottom:13px}
+
+#seminar-v4 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+
+#seminar-v4 .field{margin-top:16px}
+
+#seminar-v4 .field label{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:6px}
+
+#seminar-v4 .entry{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:9px;align-items:center}
+
+#seminar-v4 .time{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+#seminar-v4 .current{font-size:13px;color:var(--muted);margin:8px 0 0}
+
+#seminar-v4 .table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+
+#seminar-v4 .table th{font-size:11px;text-align:left;color:var(--muted);font-weight:500;padding:9px 5px;border-bottom:1px solid var(--line)}
+
+#seminar-v4 .table td{padding:10px 5px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}
+
+#seminar-v4 .table tr:last-child td{border-bottom:0}
+
+#seminar-v4 .table th:nth-child(1){width:91px}
+
+#seminar-v4 .table th:last-child{width:150px;text-align:right}
+
+#seminar-v4 .table td:last-child{text-align:right}
+
+#seminar-v4 .table .num{font-variant-numeric:tabular-nums;color:var(--muted)}
+
+#seminar-v4 .table .tools{display:flex;justify-content:flex-end;gap:2px}
+
+#seminar-v4 .table .tools button{font-size:12px}
+
+#seminar-v4 .table .remove{color:var(--red)}
+
+#seminar-v4 .historytop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
+
+#seminar-v4 .historytop h2{margin:0}
+
+#seminar-v4 .add{font-size:12px}
+
+#seminar-v4 .editbox{margin-top:12px;padding:13px;background:var(--bg);border-radius:8px}
+
+#seminar-v4 .editbox label{font-size:12px;color:var(--muted);display:block;margin:7px 0 4px}
+
+#seminar-v4 .editgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+#seminar-v4 .actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px}
+#seminar-v4 .end-confirm-actions{justify-content:center}
+
+#seminar-v4 .notice{color:var(--green);background:var(--greenBg);font-size:12px;padding:11px;border-radius:7px;margin-top:12px}
+
+#seminar-v4 .feedback{font-size:12px;color:var(--green);min-height:0}
+
+#seminar-v4 .error{font-size:12px;color:var(--red);margin-top:7px}
+
+#seminar-v4 .docs{display:grid;grid-template-columns:minmax(175px, .36fr) minmax(0,1fr);gap:16px;align-items:start}
+
+#seminar-v4 .listhead{padding:13px 15px;border-bottom:1px solid var(--line);font-weight:600}
+
+#seminar-v4 .doclist{padding:5px}
+
+#seminar-v4 .doclist button{display:block;text-align:left;border:0;background:transparent;white-space:normal;width:100%;padding:12px 10px;border-radius:7px;color:var(--fg)}
+
+#seminar-v4 .doclist button.selected{background:var(--soft);color:var(--accentText)}
+
+#seminar-v4 .doclist .date{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px}
+
+#seminar-v4 .doclist .desc{font-size:11px;color:var(--muted);margin:4px 0 0}
+
+#seminar-v4 .doclist .state{font-size:11px;color:var(--green);margin-top:6px}
+
+#seminar-v4 .editorhead{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+#seminar-v4 .editorhead h2{font-size:16px;font-weight:600}
+
+#seminar-v4 .editor{resize:vertical;display:block;border:0;border-radius:0;padding:22px 19px;min-height:365px;line-height:1.8;font-size:13px}
+
+#seminar-v4 .docfoot{border-top:1px solid var(--line);padding:13px 17px;display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+
+#seminar-v4 .footnote{font-size:11px;color:var(--muted);padding:0 24px 17px}
+
+#seminar-v4 .tabbadge{font-size:11px;color:var(--accentText);background:var(--soft);padding:2px 6px;border-radius:10px}
+
+#seminar-v4 .active-person{font-size:10px;color:var(--green);display:inline-block;margin-left:5px;white-space:nowrap}
+
+@media(max-width:650px){#seminar-v4 main{padding:14px}
+
+#seminar-v4 .section{padding:16px}
+
+#seminar-v4 .docs{grid-template-columns:1fr}
+
+#seminar-v4 .doclist{display:flex;flex-wrap:wrap}
+
+#seminar-v4 .doclist button{flex:1 1 140px}
+
+#seminar-v4 .editgrid{grid-template-columns:1fr}
+
+#seminar-v4 .entry{grid-template-columns:minmax(0,1fr) 93px}
+
+#seminar-v4 .table th:nth-child(1){width:73px}
+
+#seminar-v4 .table th:last-child{width:99px}
+
+#seminar-v4 .table .tools button{padding:5px 6px}
+
+#seminar-v4 .table .tools svg{display:none}
+
+#seminar-v4 .time{font-size:16px}
+
+#seminar-v4 .top{padding:14px 16px}
+
+#seminar-v4 .nav{padding:0 16px}
+
+#seminar-v4 .footnote{padding:0 14px 12px}}
+
+#seminar-v4 .aligned-tools{display:flex;justify-content:flex-end;gap:2px;width:145px;flex-shrink:0;margin-right:5px}
+
+#seminar-v4 .aligned-tools .ghost,#seminar-v4 .table .tools .ghost,#seminar-v4 .action-space{width:55px;min-width:55px;min-height:32px;padding:5px 8px;font-size:13px;line-height:20px;font-weight:500}
+
+#seminar-v4 .table .tools{gap:2px}
+
+#seminar-v4 .endcenter{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+
+#seminar-v4 .endcenter button{min-width:150px}
+
+#seminar-v4 .feedback:not(:empty){text-align:center;color:var(--red);margin-top:8px}
+
+#seminar-v4 .docs{display:block}
+
+#seminar-v4 .meeting-select{display:flex;align-items:center;gap:8px;max-width:75%}
+
+#seminar-v4 .meeting-select label{color:var(--muted);font-size:12px;white-space:nowrap}
+
+#seminar-v4 .meeting-select select{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:8px 9px;max-width:100%;min-width:0}
+
+#seminar-v4 .table th:last-child{width:127px}
+
+@media(max-width:650px){#seminar-v4 .aligned-tools{width:108px;margin-right:5px}
+
+#seminar-v4 .aligned-tools .ghost,#seminar-v4 .table .tools .ghost,#seminar-v4 .action-space{width:49px;min-width:49px;padding:5px 4px;font-size:13px}
+
+#seminar-v4 .table th:last-child{width:110px}
+
+#seminar-v4 .meeting-select label{display:none}}

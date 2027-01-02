@@ -421,12 +421,14 @@ class MeetingStore:
             ).fetchone()
             return self._read_meeting(db, row) if row is not None else None
 
-    def get_latest_meeting(self, channel_id: str, *, timeout: float = 5) -> Meeting | None:
+    def get_latest_meeting(
+        self, channel_id: str | None = None, *, timeout: float = 5
+    ) -> Meeting | None:
         with transaction(self.path, timeout=timeout) as db:
             row = db.execute(
-                """SELECT * FROM meetings WHERE channel_id = ?
+                """SELECT * FROM meetings WHERE ? IS NULL OR channel_id = ?
                    ORDER BY started_at_utc DESC LIMIT 1""",
-                (channel_id,),
+                (channel_id, channel_id),
             ).fetchone()
             return self._read_meeting(db, row) if row is not None else None
 

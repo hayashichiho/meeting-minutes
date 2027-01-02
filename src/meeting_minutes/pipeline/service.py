@@ -13,7 +13,6 @@ from ..llm.generation import MinutesWriter
 from ..llm.inputs import read_metadata
 from ..meeting_store import MeetingStore
 from ..meetings import MeetingStatus
-from ..slack.drafts import DraftPoster, DraftPostError, DraftRejected
 from ..storage.archive import SFTPArchive, hashes
 from ..storage.source import is_file_name
 from ..storage.store import Recording, RecordingConflict, RecordingStore
@@ -22,6 +21,7 @@ from ..transcription.boundaries import AudioError, RecordingTiming
 from ..transcription.splitting import AudioSplitter
 from ..transcription.transcripts import TranscriptWriter
 from .artifacts import cleanup, collect
+from .drafts import DraftPoster, DraftPostError, DraftRejected
 from .jobs import Job, JobStore, PipelineError, Stage
 
 

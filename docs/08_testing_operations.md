@@ -37,7 +37,7 @@ Gemini API に送信する前に，文字起こしと単語集の外部送信が
 
 ## Phase 7 の実行と再開
 
-録音監視で取得が済み，担当者が録音開始時刻と到着完了・全区間の連続性を確認した会議を指定する．事前に [gaborの設定](04_storage_and_sync.md)，[Geminiの設定](06_llm_and_minutes.md)，ASR モデルを用意し，gabor に閲覧制限付きの `GABOR_OUTPUT_DIR` を作成する．`SLACK_DRAFT_CHANNEL_ID` には操作用と別の確認用チャンネルを指定し，Bot に `chat:write` を付与してそのチャンネルへ追加する．Slack 投稿を伴わない保存では `slack.auto_post_drafts = false` を使う．[Slack の投稿権限と本文の制限](https://docs.slack.dev/reference/methods/chat.postMessage/)
+録音監視で取得が済み，担当者が録音開始時刻と到着完了・全区間の連続性を確認した会議を指定する．事前に [gaborの設定](04_storage_and_sync.md)，[Geminiの設定](06_llm_and_minutes.md)，ASR モデルを用意し，gabor に閲覧制限付きの `GABOR_OUTPUT_DIR` を作成する．`SLACK_DRAFT_CHANNEL_ID` には確認用チャンネルを指定し，Bot に `chat:write` を付与してそのチャンネルへ追加する．Slack 投稿を伴わない保存では `slack.auto_post_drafts = false` を使う．[Slack の投稿権限と本文の制限](https://docs.slack.dev/reference/methods/chat.postMessage/)
 
 ```bash
 MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.pipeline run <会議ID> \

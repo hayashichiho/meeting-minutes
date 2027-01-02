@@ -3,16 +3,17 @@
 import argparse
 import json
 import sqlite3
-from functools import partial
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
-from slack_sdk import WebClient
+from paramiko import SSHException
+from slack_sdk.errors import SlackClientError
 
 from ..database import transaction
 from ..llm.client import GEMINI_API_URL, Gemini, GeminiSettings
 from ..llm.generation import MinutesWriter
 from ..llm.summarize import Budget
 from ..meeting_store import MeetingStore
+from ..meetings import MeetingStatus
 from ..settings import (
     Settings,
     SettingsError,
@@ -22,19 +23,23 @@ from ..settings import (
     load_environment,
     load_minutes_settings,
     load_settings,
+    load_storage_settings,
     runtime_dry_run,
 )
-from ..slack.drafts import DraftPoster
-from ..storage.archive import SFTPArchive
-from ..storage.sftp import load_sftp_settings, open_sftp
+from ..storage.archive import load_archive
+from ..storage.discovery import RecordingDiscovery
+from ..storage.sftp import connect_sftp, load_sftp_settings
 from ..storage.store import RecordingStore
 from ..transcription.boundaries import AudioError, RecordingTiming
 from ..transcription.media import FFmpeg
 from ..transcription.splitting import AudioSplitter
 from ..transcription.transcripts import TranscriptWriter
 from ..transcription.whisper import FasterWhisper
+from .deliveries import Deliveries
+from .drafts import DraftPostError, DraftPoster
 from .jobs import JobStore, PipelineError
 from .service import Pipeline
+from .watch import ConfirmedRecordings, watch
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -49,6 +54,15 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--confirm-recording", action="store_true")
     run.add_argument("--metadata", type=Path)
     run.add_argument("--model-dir", type=Path)
+    test = commands.add_parser("test-slack", help="確認用チャンネルに固定文を投稿する")
+    test.add_argument("--connect", required=True, action="store_true")
+    monitor = commands.add_parser("watch", help="gabor を監視し，確認済み録音を処理する")
+    monitor.add_argument("--connect", required=True, action="store_true")
+    monitor.add_argument("--model-dir", type=Path)
+    queue = commands.add_parser("queue", help="確認済み録音を自動処理に登録する")
+    queue.add_argument("meeting_id")
+    queue.add_argument("--recording-start", required=True)
+    queue.add_argument("--confirm-recording", required=True, action="store_true")
     status = commands.add_parser("status", help="ジョブと投稿先の情報を確認する")
     status.add_argument("meeting_id")
     resolve = commands.add_parser("resolve-post", help="Slack 上で照合した投稿結果を記録する")
@@ -64,14 +78,7 @@ def _parser() -> argparse.ArgumentParser:
 def _poster(root: Path, env: dict[str, str | None]) -> DraftPoster | None:
     if not load_draft_posting(root):
         return None
-    draft = (env.get("SLACK_DRAFT_CHANNEL_ID") or "").strip()
-    control = (env.get("SLACK_CONTROL_CHANNEL_ID") or "").strip()
-    token = (env.get("SLACK_BOT_TOKEN") or "").strip()
-    if not draft or not control or draft == control or not token:
-        raise SettingsError(
-            "Slack の操作用と確認用に別のチャンネル ID と Bot トークンを設定してください．"
-        )
-    return DraftPoster(WebClient(token=token, timeout=10, retry_handlers=[]), draft)
+    return DraftPoster.from_environment(env)
 
 
 def _pipeline(
@@ -87,12 +94,6 @@ def _pipeline(
     asr = load_asr_settings(root)
     minutes = load_minutes_settings(root)
     gemini = GeminiSettings.from_environment(env)
-    remote = PurePosixPath((env.get("GABOR_OUTPUT_DIR") or "").strip())
-    sftp = load_sftp_settings(root, env)
-    if not remote.is_absolute() or ".." in remote.parts:
-        raise SettingsError("GABOR_OUTPUT_DIR に gabor 上の絶対パスを指定してください．")
-    if remote == sftp.recordings_dir or remote.is_relative_to(sftp.recordings_dir):
-        raise SettingsError("GABOR_OUTPUT_DIR は録音監視フォルダと分けてください．")
     return Pipeline(
         meetings,
         recordings,
@@ -113,7 +114,7 @@ def _pipeline(
             model=gemini.model,
             endpoint=GEMINI_API_URL,
         ),
-        SFTPArchive(partial(open_sftp, sftp), remote),
+        load_archive(root, env),
         _poster(root, env),
     )
 
@@ -123,8 +124,32 @@ def main() -> None:
     root = Path.cwd()
     try:
         settings = load_settings(root)
+        if args.command == "test-slack":
+            env = load_environment(root)
+            if runtime_dry_run(settings, env):
+                raise SettingsError("app.dry_run が有効です．")
+            DraftPoster.from_environment(env).notify("議事録システムのテスト投稿です．")
+            print("確認用 Slack チャンネルにテスト投稿しました．")
+            return
         meetings = MeetingStore(settings.database_path)
         jobs = JobStore(settings.database_path)
+        if args.command == "queue":
+            meeting = meetings.get_meeting(args.meeting_id)
+            if (
+                meeting is None
+                or meeting.status != MeetingStatus.WAITING_RECORDING
+                or meeting.recording_start_at_utc is not None
+            ):
+                raise PipelineError("録音処理前の終了済み会議を指定してください．")
+            confirmed = RecordingTiming.from_input(
+                meeting,
+                recording_start=args.recording_start,
+                offset_seconds=None,
+                confirmed=args.confirm_recording,
+            )
+            ConfirmedRecordings(settings.database_path).queue(meeting.id, confirmed)
+            print("録音の開始時刻を確認し，自動処理に登録しました．")
+            return
         if args.command == "status":
             job = jobs.get(args.meeting_id)
             meeting = meetings.get_meeting(args.meeting_id)
@@ -156,6 +181,16 @@ def main() -> None:
         env = load_environment(root)
         if runtime_dry_run(settings, env):
             raise SettingsError("app.dry_run が有効です．")
+        if args.command == "watch":
+            pipeline = _pipeline(root, settings, env, meetings, jobs, args.model_dir)
+            discovery = RecordingDiscovery(
+                pipeline.recordings, settings.work_dir, load_storage_settings(root)
+            )
+            confirmed = ConfirmedRecordings(settings.database_path)
+            deliveries = Deliveries(settings.database_path)
+            with connect_sftp(load_sftp_settings(root, env)) as source:
+                watch(discovery, source, pipeline, confirmed, deliveries, pipeline.poster)
+            return
         timing = None
         supplied_time = args.recording_start is not None or args.offset_seconds is not None
         if supplied_time or args.confirm_recording:
@@ -171,14 +206,16 @@ def main() -> None:
         pipeline = _pipeline(root, settings, env, meetings, jobs, args.model_dir)
         job = pipeline.run(args.meeting_id, timing, args.metadata)
         print(f"議事録ジョブ完了（会議 ID {job.meeting_id}）．")
-    except (SettingsError, PipelineError, AudioError) as exc:
+    except (SettingsError, PipelineError, AudioError, DraftPostError) as exc:
         raise SystemExit(str(exc)) from None
     except sqlite3.IntegrityError:
         raise SystemExit("ジョブまたは Slack 投稿の識別情報が重複しています．") from None
-    except (OSError, sqlite3.Error):
+    except (OSError, EOFError, SSHException, SlackClientError, sqlite3.Error):
         raise SystemExit(
             "ジョブの作業領域を確認できません．別のワーカーが稼働中の可能性があります．"
         ) from None
+    except KeyboardInterrupt:
+        return
 
 
 if __name__ == "__main__":

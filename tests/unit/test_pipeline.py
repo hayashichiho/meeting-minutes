@@ -15,6 +15,7 @@ from meeting_minutes.llm.summarize import Budget
 from meeting_minutes.meeting_store import MeetingStore
 from meeting_minutes.meetings import MeetingEvent, MeetingStatus, Presenter
 from meeting_minutes.pipeline import __main__ as cli
+from meeting_minutes.pipeline.drafts import DraftPoster
 from meeting_minutes.pipeline.jobs import JobStore, PipelineError, Stage
 from meeting_minutes.pipeline.service import Pipeline
 from meeting_minutes.settings import (
@@ -24,7 +25,6 @@ from meeting_minutes.settings import (
     Settings,
     StorageSettings,
 )
-from meeting_minutes.slack.drafts import DraftPoster
 from meeting_minutes.storage.archive import SFTPArchive
 from meeting_minutes.storage.discovery import DiscoveryStatus, RecordingDiscovery
 from meeting_minutes.storage.source import LocalRecordingSource

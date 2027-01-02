@@ -8,7 +8,7 @@ Zoomゼミの録音を発表者ごとに分割し，faster-whisper large-v3で�
 
 ```mermaid
 flowchart LR
-  S[Slack: 会議・発表者の時刻記録] --> W[実行サーバー: Python]
+  S[Web UI: 会議・発表者の時刻記録] --> W[実行サーバー: Python]
   G[gabor: 録音の保存先] -->|SFTP取得| W
   W --> A[FFmpeg: 区間分割]
   A --> T[faster-whisper large-v3]
@@ -37,15 +37,27 @@ python -m pytest
 python -m meeting_minutes
 ```
 
-リポジトリのルートで `python -m meeting_minutes` を実行すると，`config/settings.toml` と発表者一覧を検証し，設定されたローカルSQLiteファイルを初期化する．設定内の相対パスはリポジトリルートを基準に解決する．会議操作テストには一時DBを使用する．Slack 操作のモック検証と，承認後の起動手順は [Slack Bot仕様](docs/03_slack_bot.md) を参照する．
+リポジトリのルートで `python -m meeting_minutes` を実行すると，`config/settings.toml` と発表者一覧を検証し，設定されたローカルSQLiteファイルを初期化する．設定内の相対パスはリポジトリルートを基準に解決する．会議操作テストには一時DBを使用する．Slack への下書き投稿については [Slack 下書き投稿](docs/03_slack_bot.md) を参照する．
 
 GPU環境でのみ必要に応じて `python -m pip install -e '.[asr]'` を実行する．CUDA，CTranslate2，FFmpegの互換性は実行サーバー選定後に確認する．依存関係の導入にはネットワークが必要．
+
+## Web UI の起動
+
+リポジトリのルートで起動し，ブラウザーで `http://127.0.0.1:8000/` を開く．
+
+```bash
+python -m meeting_minutes.web
+```
+
+会議の開始・終了，司会者と発表者の登録，時刻・発表履歴の編集は既存の SQLite に保存する．実行サーバー上で起動し別の端末から確認する場合は，SSH のローカル転送を使い，ブラウザー側も同じポート番号で開く．ポートは `--port` で変更できる．
+
+Web UI の Python コードは `src/meeting_minutes/web/`，HTML・CSS・JavaScript は同パッケージの `static/` にある．`--connect` を指定すると，「議事録」タブで gabor の下書きを読み込み，修正版を保存して確認用 Slack に投稿できる．[設定・テスト投稿・監視手順](docs/03_slack_bot.md) を参照する．
 
 ## 設定
 
 - .env：認証情報・サーバー・チャンネル・パス（Git管理対象外）
 - config/settings.toml：非機密設定
-- config/presenters.csv：発表者の一覧設定．Slackでの司会者・発表者の登録は名前を手入力する．
+- config/presenters.csv：発表者の一覧設定．Web UI での司会者・発表者の登録は名前を手入力する．
 - config/vocabulary.txt：専門用語・人名
 - config/minutes_template.md：議事録テンプレート
 - config/llm_system_prompt.md：LLMの指示文
@@ -62,7 +74,7 @@ GPU環境でのみ必要に応じて `python -m pip install -e '.[asr]'` を実�
 |---|---|
 | docs/01_requirements.md | 要件と受入条件 |
 | docs/02_architecture.md | システム構成・運用 |
-| docs/03_slack_bot.md | Bot操作・状態管理 |
+| docs/03_slack_bot.md | Slack への下書き投稿 |
 | docs/04_storage_and_sync.md | gabor監視・ファイル対応付け・時刻同期 |
 | docs/05_transcription.md | 分割・文字起こし・単語集 |
 | docs/06_llm_and_minutes.md | Gemini API・議事録出力 |
