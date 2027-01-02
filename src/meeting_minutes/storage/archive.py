@@ -3,11 +3,25 @@
 import stat
 from collections.abc import Callable
 from contextlib import AbstractContextManager, suppress
+from functools import partial
 from hashlib import sha256
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from uuid import uuid4
 
 from paramiko import SFTPClient
+
+from ..settings import SettingsError
+from .sftp import load_sftp_settings, open_sftp
+
+
+def load_archive(root: Path, env: dict[str, str | None]) -> "SFTPArchive":
+    remote = PurePosixPath((env.get("GABOR_OUTPUT_DIR") or "").strip())
+    sftp = load_sftp_settings(root, env)
+    if not remote.is_absolute() or ".." in remote.parts:
+        raise SettingsError("GABOR_OUTPUT_DIR に gabor 上の絶対パスを指定してください．")
+    if remote == sftp.recordings_dir or remote.is_relative_to(sftp.recordings_dir):
+        raise SettingsError("GABOR_OUTPUT_DIR は録音監視フォルダと分けてください．")
+    return SFTPArchive(partial(open_sftp, sftp), remote)
 
 
 def hashes(files: dict[str, bytes]) -> dict[str, str]:
