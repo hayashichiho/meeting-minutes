@@ -60,10 +60,13 @@ jobs:
 
   package:
     name: Build release packages
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     needs: [check, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.release_source.outputs.tag }}
+      publish: ${{ steps.release_source.outputs.publish }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -73,24 +76,44 @@ jobs:
         with:
           python-version: "3.12"
       - name: Verify the release source
+        id: release_source
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          PUSHED_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           git merge-base --is-ancestor HEAD origin/master
-          python - <<'PY'
-          import os
+          release_tag="$(python - <<'PY'
           import tomllib
           from pathlib import Path
 
           project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
-          if os.environ["RELEASE_TAG"] != f"v{project['version']}":
-              raise SystemExit("Release tag must match the version in pyproject.toml")
+          print(f"v{project['version']}")
           PY
+          )"
+          git check-ref-format "refs/tags/$release_tag"
+          if [[ -n "$PUSHED_TAG" && "$PUSHED_TAG" != "$release_tag" ]]; then
+            echo "Release tag must match the version in pyproject.toml" >&2
+            exit 1
+          fi
+          if gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $release_tag already exists."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git show-ref --verify --quiet "refs/tags/$release_tag"; then
+            if [[ "$(git rev-parse "refs/tags/$release_tag^{commit}")" != "$(git rev-parse HEAD)" ]]; then
+              echo "Tag $release_tag belongs to another commit. Update the package version." >&2
+              exit 1
+            fi
+          fi
+          printf 'tag=%s\npublish=true\n' "$release_tag" >> "$GITHUB_OUTPUT"
       - name: Build wheel and source distribution
+        if: steps.release_source.outputs.publish == 'true'
         run: |
           python -m pip install build
           python -m build
       - name: Verify installed login and application assets
+        if: steps.release_source.outputs.publish == 'true'
         run: |
           python -m pip install --no-deps dist/*.whl
           python - <<'PY'
@@ -102,6 +125,7 @@ jobs:
                   raise SystemExit(f"Missing Web asset: {name}")
           PY
       - uses: actions/upload-artifact@v4
+        if: steps.release_source.outputs.publish == 'true'
         with:
           name: release-packages
           path: dist/*
@@ -110,8 +134,12 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: package
+    if: needs.package.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    concurrency:
+      group: release-${{ needs.package.outputs.tag }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -122,5 +150,10 @@ jobs:
       - name: Publish wheel and source distribution
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          RELEASE_TAG: ${{ needs.package.outputs.tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists."
+            exit 0
+          fi
+          gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes
