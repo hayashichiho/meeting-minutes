@@ -39,7 +39,7 @@ meeting-output/
 gabor で確認する場合は，承認後に `.env` の `GABOR_HOST`，`GABOR_PORT`，`GABOR_USERNAME`，`GABOR_SSH_KEY_PATH`，`GABOR_KNOWN_HOSTS_PATH`，`GABOR_RECORDINGS_DIR` と `MEETING_MINUTES_DRY_RUN=false` を設定する．信頼できる経路で確認したサーバーのホスト鍵を known hosts ファイルに用意し，`python -m meeting_minutes.storage watch --connect` を手元で実行する．未登録・不一致のホスト鍵では接続を中止する．[Paramiko のホスト鍵検証](https://docs.paramiko.org/en/stable/api/client.html)
 
 ## 録音開始時刻の扱い
-Slack会議開始時刻と録音実際開始時刻は一致するとは限らない．絶対時刻をUTCでDB保存し，表示はAsia/Tokyoとする．
+会議開始時刻と録音実際開始時刻は一致するとは限らない．絶対時刻をUTCでDB保存し，表示はAsia/Tokyoとする．
 発表境界の相対秒 = 発表者変更の絶対時刻 - 録音実際開始の絶対時刻．
 
 開始ボタンを録音開始と同時に押す運用を第一案とするが，ズレがある場合は録音開始絶対時刻または手動オフセットを入力し記録する．録音メタデータの作成時刻だけを信用しない．録音一時停止や分割録音がある場合，単一オフセットでは扱えないためMVPでは確認待ちにする．

@@ -18,7 +18,7 @@ def main() -> None:
     timing_input = parser.add_mutually_exclusive_group(required=True)
     timing_input.add_argument("--recording-start", help="タイムゾーン付きの録音開始日時")
     timing_input.add_argument(
-        "--offset-seconds", help="録音開始時刻からSlack会議開始時刻を引いた秒数"
+        "--offset-seconds", help="録音開始時刻から会議開始時刻を引いた秒数"
     )
     parser.add_argument(
         "--confirm-recording",

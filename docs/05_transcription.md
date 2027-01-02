@@ -16,7 +16,7 @@ python -m meeting_minutes.transcription <会議ID> \
   --recording-start 2026-12-29T13:00:05+09:00 --confirm-recording
 ```
 
-録音開始の絶対時刻の代わりに，`--offset-seconds` で「録音開始時刻 − Slack会議開始時刻」を指定できる．録音が5秒後に始まった場合は `--offset-seconds 5`，5秒前なら `--offset-seconds -5` とする．会議開始と録音開始が同時だと確認できた場合は `--offset-seconds 0` を指定する．
+録音開始の絶対時刻の代わりに，`--offset-seconds` で「録音開始時刻 − 会議開始時刻」を指定できる．録音が5秒後に始まった場合は `--offset-seconds 5`，5秒前なら `--offset-seconds -5` とする．会議開始と録音開始が同時だと確認できた場合は `--offset-seconds 0` を指定する．
 
 - 取得時のSHA-256を照合し，M4AまたはMP4の音声トラック1本を検証する．動画と音声で開始・終了が異なる場合は，実際の音声範囲に全発表区間が入ることを確認する．複数トラック，音声なし，破損，未確定時刻，範囲外の境界では停止する．[ffprobe のストリーム情報](https://ffmpeg.org/ffprobe.html)
 - 元録音を一時PCM WAVにデコードし，FFmpegで発表区間を抽出する．境界は時刻以降の最初のサンプルに揃え，隣接区間で同じ境界を使用する．録音範囲外の境界は切り詰めずにエラーとする．出力はmono PCM 16 bit WAVで，`transcription.sample_rate` の既定は16 kHz．`transcription.include_prelude = true` にすると，録音開始から最初の発表までを `000.wav` に保存する．[FFmpeg の音声トリミング](https://ffmpeg.org/ffmpeg-filters.html#atrim)

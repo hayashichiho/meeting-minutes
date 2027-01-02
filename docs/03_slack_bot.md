@@ -1,49 +1,40 @@
-# Slack Bot仕様
+# Slack 通知と下書きの確認
 
-## 操作パネル
+## テスト投稿
 
-操作チャンネルに固定したメッセージの「会議操作パネルを開く」から Modal を開く．開くたびに SQLite から最新の会議を読み込む．会議 ID は画面に表示しない．
+`.env` に `SLACK_BOT_TOKEN` と `SLACK_DRAFT_CHANNEL_ID` を設定する．既存の Bot に `chat:write` を付け，テスト対象のチャンネルに追加する．[Slack の投稿権限](https://docs.slack.dev/reference/methods/chat.postMessage/)
 
-通常は `views.open` 1 回で状態を表示する．SQLite のロックを短時間で取得できなかった場合は，読み込み画面を開き，状態取得後に `views.update` を呼ぶ．`expired_trigger_id` の場合は，クリックから API 呼び出しまでの概算時間，会議状態の取得時間，API 呼び出しから応答までの時間をミリ秒でログに記録する．
+```bash
+MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.pipeline test-slack --connect
+```
 
-| 会議状態 | 操作 |
-|---|---|
-| 会議開始前 | 緑の「会議開始」でクリック時刻を記録する．押し忘れた場合は「開始時刻を手入力」で実際の日時を登録する |
-| 会議中 | 司会者名と発表者名を自由記述で入力する．緑の「登録」と「発表開始」はそれぞれの入力欄の直下にある．氏名を入力してから登録する．司会者名は再登録で上書きできる |
-| 録音待ち | 会議の録音を gabor の指定フォルダに保存する．処理前であれば表示項目の右側から編集できる．「次の会議」で次回の開始画面を表示する |
+指定チャンネルに「議事録システムのテスト投稿です．」が1件届く．このコマンドでは録音・議事録を使わない．
 
-「発表開始」を押した時刻を保存し，入力欄をクリアする．現在発表中の発表者を連続登録するとエラーになる．別の発表者を挟んだ再登壇は記録できる．発表履歴は開始時刻順に表示し，最後の発表者には会議中のみ「発表中」と示す．区間の終端は次の発表の開始時刻，最後の発表は会議終了時刻とする．
+## gabor の更新通知と下書き生成
 
-司会者と発表者を登録してから，赤い「会議終了」から確認画面を開き，「会議終了を確定」を押す．確定ボタンのクリック時刻を保存し，「録音待ち」を表示する．
+[gabor の設定](04_storage_and_sync.md) と [議事録処理の設定](08_testing_operations.md#phase-7-の実行と再開) を済ませてから監視を起動する．
 
-## 時刻・発表履歴の編集
+```bash
+MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.pipeline watch --connect
+```
 
-発表履歴の各行の右にある「編集」から，氏名・開始時刻を変更し，誤った発表を削除できる．登録し忘れた発表は「発表を追加」で補う．会議の開始・終了時刻は対応する行の右側から編集する．終了ボタンを押し忘れた場合は，会議終了の確認画面から実際の終了時刻を入力できる．録音待ちでは司会者名の右から修正できる．修正後の発表履歴は時刻順に並べ直す．修正は録音処理を開始する前に完了する．分割や生成の確定済み成果物を差し替える操作は提供していない．
+会議に対応付けられた録音が安定して取得できたとき，確認用 Slack に「gabor の録音フォルダが更新されました．」と通知する．同じ録音への通知は再起動後も重複させない．録音ファイルの名前は `<会議ID>.m4a` または `<会議ID>.mp4` にする．別の名前の場合は，Web の「録音待ち」に表示された会議 ID と実際の名前を `python -m meeting_minutes.storage associate <会議ID> <録音ファイル名>` で対応付ける．
 
-日時の表示は日本時間（JST）．手入力は `YYYY-MM-DD HH:MM` 形式で，秒も指定できる．未来の時刻，会議の重複，発表開始の同時刻登録，発表が会議の範囲外になる修正は拒否する．録音開始時刻は録音分割の際に別途確認する．
+担当者が録音開始時刻と連続性を確認したら，次の例を実際の値に置き換えて登録する．安定して取得できた録音は，監視が登録内容に基づいて自動処理する．
 
-## 受信・永続化
+```bash
+python -m meeting_minutes.pipeline queue <会議ID> \
+  --recording-start '2027-01-02T13:00:00+09:00' --confirm-recording
+```
 
-既存の Slack App を使い，Slack Bolt の Socket Mode で受信する．通常の開始・発表・終了は Slack の `action_ts` を UTC で保存する．手動入力された日時と操作を受け取った時刻は別々に記録する．同じ操作の再送を重複排除し，手動修正や会議操作の画面が古い場合は再入力を促す．Modal を閉じたり Bot を再起動したりしても，保存済みの情報は SQLite に残る．[Slack の操作イベント仕様](https://docs.slack.dev/reference/interaction-payloads/block_actions-payload/) · [Slack の Modal 仕様](https://docs.slack.dev/reference/views/modal-views/)
+処理が中断・失敗した場合は，既存の `pipeline status` と `pipeline run` で確認・再開する．初回ジョブを作る前に中断した場合は，もう一度 `queue` で登録できる．`slack.auto_post_drafts = false` の場合は，監視通知・自動下書き投稿・Web からの Slack 投稿を無効にする．
 
-## 検証と起動
+## Web で修正して投稿
 
-ローカルでは `python -m pytest tests/unit/test_slack_controls.py tests/unit/test_meeting_store.py` を実行する．一時 SQLite とモック Slack クライアントで会議操作を確認できる．
+`.env` に `WEB_UI_PASSWORD` を設定して起動する．ブラウザーのログイン画面ではユーザー名 `review` と設定したパスワードを入力する．別端末から利用する場合は SSH のローカル転送を使う．
 
-実環境での確認は，ユーザーが承認済みのテストチャンネルで行う．既存アプリの Socket Mode と Interactivity，`connections:write` の App トークン，`chat:write` の Bot トークンを使う．`.env` の `SLACK_APP_TOKEN`，`SLACK_BOT_TOKEN`，`SLACK_CONTROL_CHANNEL_ID` を利用する．[Bolt の Socket Mode 設定](https://docs.slack.dev/tools/bolt-python/concepts/socket-mode/)
+```bash
+MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.web --connect
+```
 
-1. 既存パネルを使う場合は `MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.slack --connect` で Bot を起動し，旧パネルの「状態を更新」を一度押す．同じメッセージが入口ボタンに切り替わる．
-2. 初回は上のコマンドに `--publish-panel` を追加して入口を投稿する．入口メッセージの「…」メニューからピン留めする．
-3. 入口を開き，開始後に司会者と発表者を登録する．発表行の右の「編集」から修正し，終了を確定する．Modal を開き直して「録音待ち」と修正結果を確認する．
-
-## 仮チャンネル投稿
-
-`SLACK_DRAFT_CHANNEL_ID` には，下書き議事録を自動投稿する確認用チャンネルの ID を設定する．操作パネルを置く先は `SLACK_CONTROL_CHANNEL_ID` で設定する．ジョブによる投稿は [テスト・運用](08_testing_operations.md) を参照する．
-- 会議日・会議ID・発表者一覧
-- 「AI生成・未確認」表示，修正後手動で正式投稿する案内
-- 議事録本文（長文は分割またはファイル添付），gabor上の保存先（権限あるユーザー向け）
-- チャンネル投稿のIDを永続化．返答が不明な場合は無条件再投稿せず照合する．
-- 正式チャンネルへの自動投稿機能は作らない．
-
-## 操作制限
-`SLACK_CONTROL_CHANNEL_ID` で指定した操作チャンネルでは，パネルを利用できる全員が開始・変更・終了を操作できる．Modal での手動修正にも同じ操作制限を適用する．録音の対応付けやジョブの再実行は管理用 CLI で行う．
+「議事録」タブは生成結果を15秒ごとに確認し，新しい下書きを会議一覧に追加する．同じ会議に新版があっても編集中の本文を上書きしない．「修正版を保存」は gabor に新しい版を作り，「確認用 Slack に投稿」はその版を同じ確認用チャンネルへ投稿する．投稿応答の成否が不明な場合は Slack 側で照合する．正式チャンネルへの投稿は担当者が手動で行う．
