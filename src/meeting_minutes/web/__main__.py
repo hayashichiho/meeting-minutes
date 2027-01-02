@@ -3,6 +3,7 @@
 import argparse
 import json
 from base64 import b64encode
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from hmac import compare_digest
 from http import HTTPStatus
@@ -10,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 from sqlite3 import Error as SQLiteError
+from subprocess import Popen
 from urllib.parse import parse_qs, urlsplit
 
 from paramiko import SSHException
@@ -18,7 +20,7 @@ from slack_sdk.errors import SlackClientError
 from ..meeting_store import MeetingStore
 from ..meetings import MeetingError
 from ..pipeline.drafts import DraftPostError, DraftPoster
-from ..pipeline.jobs import JobStore
+from ..pipeline.jobs import JobStore, PipelineError
 from ..settings import (
     SettingsError,
     load_draft_posting,
@@ -26,9 +28,12 @@ from ..settings import (
     load_settings,
     runtime_dry_run,
 )
-from ..storage.archive import load_archive
+from ..storage.archive import LocalArchive, load_archive
+from ..storage.store import RecordingConflict
 from .drafts import MAX_DRAFT_BYTES, DraftReview
 from .meetings import change_meeting, meeting_payload
+from .uploads import RecordingUploads
+from .worker import local_worker
 
 _ASSETS = {
     "/": ("index.html", "text/html"),
@@ -39,6 +44,7 @@ _ASSETS = {
 }
 _API = "/api/meeting"
 _DRAFTS = "/api/drafts"
+_UPLOAD = "/api/upload"
 _MAX_REQUEST = 8192
 
 
@@ -49,10 +55,16 @@ class MeetingWebServer(ThreadingHTTPServer):
         store: MeetingStore,
         *,
         review: DraftReview | None = None,
+        uploads: RecordingUploads | None = None,
         password: str = "",
+        worker: Popen | None = None,
     ) -> None:
         self.store = store
         self.review = review
+        if uploads is not None and not password:
+            raise ValueError("録音アップロードには認証が必要です．")
+        self.uploads = uploads
+        self.worker = worker
         self.authorization = (
             b"Basic " + b64encode(f"review:{password}".encode()) if password else None
         )
@@ -99,7 +111,7 @@ class MeetingHandler(BaseHTTPRequestHandler):
         if request.path == _DRAFTS:
             review = self.server.review
             if review is None:
-                self._json(HTTPStatus.OK, {"available": False, "drafts": []})
+                self._json(HTTPStatus.OK, {"available": False, "drafts": [], "recordings": []})
                 return
             meeting_id = parse_qs(request.query).get("id", [""])[0]
             try:
@@ -109,7 +121,15 @@ class MeetingHandler(BaseHTTPRequestHandler):
                     else {
                         "available": True,
                         "canPost": review.poster is not None,
+                        "workerRunning": (
+                            self.server.worker is not None and self.server.worker.poll() is None
+                        ),
                         "drafts": [draft.summary() for draft in review.drafts()],
+                        "recordings": (
+                            self.server.uploads.meetings_index()
+                            if self.server.uploads is not None
+                            else []
+                        ),
                     }
                 )
             except MeetingError as error:
@@ -129,9 +149,12 @@ class MeetingHandler(BaseHTTPRequestHandler):
                     HTTPStatus.SERVICE_UNAVAILABLE, {"error": "会議を読み込めませんでした．"}
                 )
                 return
-            self._json(HTTPStatus.OK, meeting_payload(meeting))
-        elif self.path in _ASSETS:
-            filename, media_type = _ASSETS[self.path]
+            payload = meeting_payload(meeting)
+            if meeting is not None:
+                payload["meeting"]["uploadMode"] = self.server.uploads is not None
+            self._json(HTTPStatus.OK, payload)
+        elif request.path in _ASSETS:
+            filename, media_type = _ASSETS[request.path]
             asset = files(__package__).joinpath("static", filename)
             self._write(HTTPStatus.OK, asset.read_bytes(), media_type)
         else:
@@ -142,6 +165,10 @@ class MeetingHandler(BaseHTTPRequestHandler):
             return
         if self.headers.get("Origin") != self.server.origin:
             self._json(HTTPStatus.FORBIDDEN, {"error": "指定の URL を開いてください．"})
+            return
+        route = urlsplit(self.path)
+        if route.path == _UPLOAD and self.server.uploads is not None:
+            self._upload(parse_qs(route.query))
             return
         if self.path not in {_API, _DRAFTS}:
             self._json(HTTPStatus.NOT_FOUND, {"error": "操作が見つかりません．"})
@@ -166,6 +193,8 @@ class MeetingHandler(BaseHTTPRequestHandler):
                 result = self.server.review.update(data)
             else:
                 result = change_meeting(self.server.store, data, datetime.now(UTC))
+                if result["meeting"] is not None:
+                    result["meeting"]["uploadMode"] = self.server.uploads is not None
         except MeetingError as error:
             self._json(HTTPStatus.CONFLICT, {"error": str(error)})
         except DraftPostError as error:
@@ -174,6 +203,37 @@ class MeetingHandler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "保存できませんでした．"})
         else:
             self._json(HTTPStatus.OK, result)
+
+    def _upload(self, query: dict[str, list[str]]) -> None:
+        uploads = self.server.uploads
+        if uploads is None:
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if (
+                length <= 0
+                or self.headers.get_content_type() != "application/octet-stream"
+                or self.headers.get("Transfer-Encoding") is not None
+                or len(self.headers.get_all("Content-Length", [])) != 1
+            ):
+                raise ValueError
+        except ValueError:
+            self._json(HTTPStatus.BAD_REQUEST, {"error": "録音ファイルを確認してください．"})
+            return
+        if length > uploads.max_bytes:
+            self._json(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "録音ファイルが大きすぎます．"}
+            )
+            return
+        self.connection.settimeout(30)
+        try:
+            meeting = uploads.receive(self.rfile, length, query)
+        except (MeetingError, RecordingConflict, PipelineError) as error:
+            self._json(HTTPStatus.CONFLICT, {"error": str(error)})
+        except (OSError, SQLiteError):
+            self._json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "録音を保存できませんでした．"})
+        else:
+            self._json(HTTPStatus.ACCEPTED, {"id": meeting.id})
 
     def log_message(self, format: str, *args: object) -> None:
         pass
@@ -185,29 +245,51 @@ def main() -> None:
     parser.add_argument(
         "--connect", action="store_true", help="gabor の下書き表示と確認用投稿を有効化"
     )
+    parser.add_argument(
+        "--local", action="store_true", help="録音アップロードとローカル保存を有効化"
+    )
+    parser.add_argument(
+        "--upload-limit-mib", type=int, default=4096, help="Web 録音1件の上限（MiB）"
+    )
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("--port は 1〜65535 の範囲で指定してください．")
+    if args.upload_limit_mib <= 0:
+        parser.error("--upload-limit-mib は正の整数で指定してください．")
     try:
         root = Path.cwd()
         settings = load_settings(root)
         store = MeetingStore(settings.database_path)
         review = None
+        uploads = None
         password = ""
-        if args.connect:
+        if args.local or args.connect:
             env = load_environment(root)
-            if runtime_dry_run(settings, env):
+            if args.connect and runtime_dry_run(settings, env):
                 raise SettingsError("app.dry_run が有効です．")
             password = env.get("WEB_UI_PASSWORD") or ""
             if not password.strip():
                 raise SettingsError("WEB_UI_PASSWORD を設定してください．")
-            archive = load_archive(root, env)
-            poster = DraftPoster.from_environment(env) if load_draft_posting(root) else None
+            archive = LocalArchive(settings.work_dir) if args.local else load_archive(root, env)
+            poster = (
+                DraftPoster.from_environment(env, local_archive=args.local)
+                if args.connect and load_draft_posting(root)
+                else None
+            )
             JobStore(settings.database_path)
             review = DraftReview(settings.database_path, archive, poster)
-        with MeetingWebServer(args.port, store, review=review, password=password) as server:
+            if args.local:
+                uploads = RecordingUploads(
+                    store, settings.work_dir, args.upload_limit_mib * 1024 * 1024
+                )
+        with MeetingWebServer(
+            args.port, store, review=review, uploads=uploads, password=password
+        ) as server:
             print(f"会議操作 Web UI {server.origin}/", flush=True)
-            server.serve_forever()
+            worker_context = local_worker() if args.local and args.connect else nullcontext()
+            with worker_context as worker:
+                server.worker = worker
+                server.serve_forever()
     except KeyboardInterrupt:
         pass
     except (OSError, SQLiteError, ValueError) as error:

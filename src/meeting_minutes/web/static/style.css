@@ -1,6 +1,8 @@
 /* Standalone page layout */
-:root { color-scheme: light dark; }
-body { margin: 0; padding: 24px; background: light-dark(#eef1f5,#10151b); }
+:root { color-scheme: light dark; background: light-dark(#eef1f5,#10151b); }
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+body { margin: 0; padding: 24px; background: inherit; }
 
 #seminar-v4 { max-width: 1060px; margin: 0 auto; }
 
@@ -10,7 +12,7 @@ body { margin: 0; padding: 24px; background: light-dark(#eef1f5,#10151b); }
 
 @media (max-width: 650px) { body { padding: 8px; } }
 
-#seminar-v4{--fg:light-dark(#222a33,#e6eaf0);--muted:light-dark(#657180,#a3adba);--bg:light-dark(#f5f7fa,#161b22);--surface:light-dark(#fff,#202730);--line:light-dark(#e0e5eb,#394452);--accent:#315eac;--accentText:light-dark(#2853a0,#9dbdff);--soft:light-dark(#edf3fd,#293c59);--green:light-dark(#27765a,#8bd3b1);--greenBg:light-dark(#eaf5ef,#243d32);--red:light-dark(#ab4545,#f1a5a5);font:14px/1.5 system-ui,-apple-system,'Noto Sans JP',sans-serif;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+#seminar-v4{--fg:light-dark(#222a33,#e6eaf0);--muted:light-dark(#657180,#a3adba);--bg:light-dark(#f5f7fa,#161b22);--surface:light-dark(#fff,#202730);--line:light-dark(#e0e5eb,#394452);--accent:#315eac;--accentText:light-dark(#2853a0,#9dbdff);--soft:light-dark(#edf3fd,#293c59);--green:light-dark(#27765a,#8bd3b1);--greenBg:light-dark(#eaf5ef,#243d32);--red:light-dark(#ab4545,#f1a5a5);font:14px/1.5 system-ui,-apple-system,'Noto Sans JP',sans-serif;color:var(--fg);background:var(--bg);border-radius:15px;overflow:hidden}
 
 #seminar-v4 *{box-sizing:border-box}
 
@@ -30,6 +32,10 @@ body { margin: 0; padding: 24px; background: light-dark(#eef1f5,#10151b); }
 
 #seminar-v4 button.primary:hover:not(:disabled){background:#264d93}
 
+#seminar-v4 button.chair-change{color:#222a33;background:#fff;border-color:#fff}
+
+#seminar-v4 button.chair-change:hover:not(:disabled){background:#eef1f5}
+
 #seminar-v4 button.danger{color:var(--red);border-color:var(--red)}
 
 #seminar-v4 button.ghost{background:transparent;border-color:transparent;color:var(--muted);padding:6px 8px;min-height:32px}
@@ -40,7 +46,7 @@ body { margin: 0; padding: 24px; background: light-dark(#eef1f5,#10151b); }
 
 #seminar-v4 svg{width:16px;height:16px;flex-shrink:0}
 
-#seminar-v4 .top{background:var(--surface);display:flex;align-items:center;justify-content:space-between;padding:16px 23px;border-bottom:1px solid var(--line)}
+#seminar-v4 .top{background:var(--surface);display:flex;align-items:center;justify-content:space-between;padding:16px 23px}
 
 #seminar-v4 .brand{display:flex;align-items:center;gap:11px}
 
@@ -52,7 +58,7 @@ body { margin: 0; padding: 24px; background: light-dark(#eef1f5,#10151b); }
 
 #seminar-v4 .micro{color:var(--muted);font-size:12px}
 
-#seminar-v4 .nav{display:flex;gap:25px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+#seminar-v4 .nav{display:flex;gap:25px;padding:0 24px;background:var(--surface)}
 
 #seminar-v4 .nav button{background:none;border:0;border-radius:0;border-bottom:2px solid transparent;color:var(--muted);padding:13px 2px}
 
@@ -70,13 +76,11 @@ body { margin: 0; padding: 24px; background: light-dark(#eef1f5,#10151b); }
 
 #seminar-v4 .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
 
-#seminar-v4 .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#seminar-v4 .panel{background:var(--surface);border-radius:12px;overflow:hidden}
 
 #seminar-v4 .meeting{max-width:800px;margin:auto}
 
-#seminar-v4 .section{padding:19px 23px;border-bottom:1px solid var(--line)}
-
-#seminar-v4 .section:last-child{border-bottom:0}
+#seminar-v4 .section{padding:19px 23px}
 
 #seminar-v4 .section h2{font-size:15px;font-weight:600;margin-bottom:13px}
 
@@ -87,6 +91,10 @@ body { margin: 0; padding: 24px; background: light-dark(#eef1f5,#10151b); }
 #seminar-v4 .field label{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:6px}
 
 #seminar-v4 .entry{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:9px;align-items:center}
+
+#seminar-v4 #sv-control input:not([type=checkbox]){background:var(--bg);border-color:transparent}
+
+#seminar-v4 #sv-control input:focus-visible{outline:2px solid var(--accentText)}
 
 #seminar-v4 .time{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 
@@ -151,13 +159,15 @@ body { margin: 0; padding: 24px; background: light-dark(#eef1f5,#10151b); }
 
 #seminar-v4 .doclist .state{font-size:11px;color:var(--green);margin-top:6px}
 
-#seminar-v4 .editorhead{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#seminar-v4 .draft-empty{color:var(--muted);padding:20px 0 28px}
+
+#seminar-v4 .editorhead{padding:15px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 
 #seminar-v4 .editorhead h2{font-size:16px;font-weight:600}
 
 #seminar-v4 .editor{resize:vertical;display:block;border:0;border-radius:0;padding:22px 19px;min-height:365px;line-height:1.8;font-size:13px}
 
-#seminar-v4 .docfoot{border-top:1px solid var(--line);padding:13px 17px;display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+#seminar-v4 .docfoot{padding:13px 17px;display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
 
 #seminar-v4 .footnote{font-size:11px;color:var(--muted);padding:0 24px 17px}
 
