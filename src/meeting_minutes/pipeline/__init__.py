@@ -1,1 +1,1 @@
-"""Reserved module for pipeline; implementation pending."""
+"""Resumable meeting processing, gabor delivery, and Slack reconciliation."""

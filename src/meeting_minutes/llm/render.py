@@ -108,7 +108,7 @@ def render_minutes(
         "開始時刻": start.strftime("%H:%M"),
         "投稿担当者の学年": _plain(metadata.get("sender_grade", _REVIEW)),
         "投稿担当者名": _plain(metadata.get("sender_name", _REVIEW)),
-        "司会者名": _plain(metadata.get("chair", _REVIEW)),
+        "司会者名": _plain(meeting.chair_name or metadata.get("chair", _REVIEW)),
         "出席者一覧（グループごとに改行・発表者に*）": _groups(
             metadata.get("attendees"), presenters
         ),

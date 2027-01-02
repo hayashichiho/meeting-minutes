@@ -19,7 +19,7 @@ from meeting_minutes.meeting_store import MeetingStore
 from meeting_minutes.meetings import MeetingEvent, Presenter
 from meeting_minutes.settings import AudioSettings
 from meeting_minutes.storage.source import SourceFile
-from meeting_minutes.storage.store import Recording, RecordingStore
+from meeting_minutes.storage.store import Recording, RecordingConflict, RecordingStore
 from meeting_minutes.transcription import __main__ as cli
 from meeting_minutes.transcription.boundaries import (
     AudioError,
@@ -277,6 +277,37 @@ def test_failed_segment_leaves_no_published_files(meeting_data, tmp_path: Path) 
         splitter.split(meeting_id, RecordingTiming(START, "manual_absolute", True))
     assert store.waiting_meeting_ids() == (meeting_id,)
     assert list((tmp_path / "segments").iterdir()) == []
+
+
+@TOOLS
+def test_timeline_edit_during_split_keeps_stale_files_unpublished(
+    meeting_data, tmp_path: Path
+) -> None:
+    meetings, store, meeting_id = meeting_data
+    register(store, meeting_id, write_media(tmp_path, "m4a"))
+    media = FFmpeg(20)
+    real_split = media.split
+
+    def split(source, destination, segment, rate):
+        if segment.ordinal == 1:
+            meetings.correct_end(
+                "local",
+                event("edit-end", 7),
+                START + timedelta(seconds=6),
+                expected_meeting_id=meeting_id,
+            )
+        real_split(source, destination, segment, rate)
+
+    media.split = split
+    splitter = AudioSplitter(meetings, store, tmp_path, SETTINGS, media)
+    timing = RecordingTiming(START, "manual_absolute", True)
+    with pytest.raises(RecordingConflict, match="分割中に会議の内容"):
+        splitter.split(meeting_id, timing)
+    assert store.waiting_meeting_ids() == (meeting_id,)
+    assert not (tmp_path / "segments" / meeting_id).exists()
+
+    media.split = real_split
+    assert splitter.split(meeting_id, timing).is_dir()
 
 
 def test_cli_requires_confirmation_before_loading_config(monkeypatch: pytest.MonkeyPatch) -> None:

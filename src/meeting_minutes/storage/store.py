@@ -1,12 +1,14 @@
 """Persistent recording assignments and verified local copies."""
 
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 from ..database import connect, transaction
+from ..meeting_store import meeting_revision
 from ..meetings import MeetingStatus
 from .source import SourceFile
 
@@ -161,6 +163,9 @@ class RecordingStore:
         start_at_utc: datetime,
         offset_source: str,
         duration_sec: float,
+        *,
+        expected_revision: int | None = None,
+        publish: Callable[[], None] | None = None,
     ) -> None:
         start = start_at_utc.isoformat(timespec="microseconds")
         with transaction(self.path, write=True) as db:
@@ -170,8 +175,18 @@ class RecordingStore:
             row = db.execute(
                 "SELECT * FROM recordings WHERE meeting_id = ?", (recording.meeting_id,)
             ).fetchone()
-            if meeting is None or meeting["status"] != MeetingStatus.WAITING_RECORDING:
+            if meeting is None or meeting["status"] not in (
+                MeetingStatus.WAITING_RECORDING,
+                MeetingStatus.PROCESSING,
+            ):
                 raise RecordingConflict("会議は録音待ち状態ではありません．")
+            if (
+                expected_revision is not None
+                and meeting_revision(db, recording.meeting_id) != expected_revision
+            ):
+                raise RecordingConflict(
+                    "分割中に会議の内容が変わりました．分割結果を確認してください．"
+                )
             if row is None or self._recording(row) != recording:
                 raise RecordingConflict("分割中に録音の対応付けが変わりました．")
             if row["status"] == "SPLIT_READY":
@@ -183,9 +198,13 @@ class RecordingStore:
                     raise RecordingConflict(
                         "分割済みの録音に異なる時刻または長さが指定されました．"
                     )
+                if publish is not None:
+                    publish()
                 return
             if row["status"] != "PENDING_MEDIA_VALIDATION":
                 raise RecordingConflict("録音は音声検証待ち状態ではありません．")
+            if publish is not None:
+                publish()
             db.execute(
                 "UPDATE meetings SET recording_start_at_utc = ?, offset_source = ? WHERE id = ?",
                 (start, offset_source, recording.meeting_id),

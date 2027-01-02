@@ -61,6 +61,41 @@ def test_presentation_boundaries_and_recovery(tmp_path: Path) -> None:
     )
 
 
+def test_existing_event_table_gains_value_column_and_keeps_events(tmp_path: Path) -> None:
+    path = tmp_path / "legacy.sqlite3"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("""CREATE TABLE meetings (
+            id TEXT PRIMARY KEY NOT NULL, channel_id TEXT NOT NULL, status TEXT NOT NULL,
+            started_at_utc TEXT NOT NULL, ended_at_utc TEXT, recording_start_at_utc TEXT,
+            offset_source TEXT
+        )""")
+        db.execute(
+            """INSERT INTO meetings (id, channel_id, status, started_at_utc, ended_at_utc)
+               VALUES ('older-id', 'control', 'WAITING_RECORDING',
+                       '2026-12-28T04:00:00+00:00', '2026-12-28T05:00:00+00:00')"""
+        )
+        db.execute("""CREATE TABLE meeting_events (
+            slack_event_key TEXT PRIMARY KEY NOT NULL,
+            meeting_id TEXT NOT NULL REFERENCES meetings(id),
+            kind TEXT NOT NULL, event_at_utc TEXT NOT NULL, received_at_utc TEXT NOT NULL,
+            presenter_id TEXT, presenter_name_snapshot TEXT
+        )""")
+        db.execute("""INSERT INTO meeting_events VALUES
+            ('original-event', 'older-id', 'START', '2026-12-28T04:00:00+00:00',
+             '2026-12-28T04:00:00+00:00', NULL, NULL)
+        """)
+        db.commit()
+
+    store = MeetingStore(path)
+    meeting_id = store.start(CHANNEL, event("start", 0))
+    store.set_chair(CHANNEL, event("chair", 1), "司会担当", expected_meeting_id=meeting_id)
+    assert MeetingStore(path).get_meeting(meeting_id).chair_name == "司会担当"
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute(
+            "SELECT event_at_utc, value_text FROM meeting_events WHERE slack_event_key = 'original-event'"
+        ).fetchone() == ("2026-12-28T04:00:00+00:00", None)
+
+
 def test_retries_preserve_original_events(tmp_path: Path) -> None:
     path = tmp_path / "meetings.sqlite3"
     store = MeetingStore(path)

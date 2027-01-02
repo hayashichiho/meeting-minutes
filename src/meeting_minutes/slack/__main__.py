@@ -35,8 +35,6 @@ def main() -> None:
         controls = SlackControls(
             MeetingStore(settings.database_path),
             env["SLACK_CONTROL_CHANNEL_ID"].strip(),
-            settings.presenters,
-            settings.timezone,
         )
     except (OSError, SQLiteError):
         raise SystemExit("ローカルの設定または会議データベースを確認できません．") from None

@@ -58,6 +58,7 @@ def meeting(tmp_path: Path):
     store.change_presenter("control", event("first", 2), Presenter("a", "発表者A"))
     store.change_presenter("control", event("second", 8), Presenter("b", "発表者B"))
     store.end("control", event("end", 12))
+    store.set_chair("control", event("chair", 13), "Slackの司会者", expected_meeting_id=meeting_id)
     recordings = RecordingStore(store.path)
     staged = recordings.record(
         Recording(
@@ -68,11 +69,13 @@ def meeting(tmp_path: Path):
     recordings.mark_split_ready(staged, BASE, "manual_absolute", 12.0)
     work = tmp_path / "work"
     config = Settings(ZoneInfo("Asia/Tokyo"), True, store.path, work, (), "large-v3")
+    terms = tmp_path / "vocabulary.txt"
+    terms.write_text("模擬実験\n模擬指標\n", encoding="utf-8")
     minutes = MinutesSettings(
         20,
         0.2,
         2,
-        ROOT / "config/vocabulary.txt",
+        terms,
         ROOT / "config/minutes_template.md",
         ROOT / "config/llm_system_prompt.md",
     )
@@ -142,7 +145,7 @@ def test_generates_template_order_and_keeps_raw_transcript(meeting, tmp_path: Pa
     content = draft.read_text()
     assert content.startswith("AI生成・未確認\n")
     assert "出席：\n*発表者A，参加者" in content
-    assert "欠席：\n要確認" in content and "●司会：司会担当" in content
+    assert "欠席：\n要確認" in content and "●司会：Slackの司会者" in content
     assert content.index("\n*発表者A\n") < content.index("\n*発表者B\n")
     assert "来週の締切を確認する" in content
     assert "・比較条件は同じか（質問者不明） ［録音 2.00–8.00 秒］" in content
@@ -176,7 +179,9 @@ def test_incomplete_summary_reuses_validated_chunk_on_retry(meeting) -> None:
     assert (directory / "parts/000-001.json").exists()
     assert not (directory / "draft.md").exists()
     assert not (directory / "manifest.json").exists()
-    assert writer.generate(meeting_id, revision, None) == directory / "draft.md"
+    draft = writer.generate(meeting_id, revision, None)
+    assert draft == directory / "draft.md"
+    assert "●司会：Slackの司会者" in draft.read_text()
     assert client.complete.call_count == 4
 
 
