@@ -34,24 +34,38 @@ class DraftRejected(DraftPostError):
 
 
 class DraftPoster:
-    def __init__(self, client: WebClient, channel: str) -> None:
+    def __init__(self, client: WebClient, channel: str, *, local_archive: bool = False) -> None:
         self.client = client
         self.channel = channel
+        self.local_archive = local_archive
 
     @classmethod
-    def from_environment(cls, env: dict[str, str | None]) -> "DraftPoster":
+    def from_environment(
+        cls,
+        env: dict[str, str | None],
+        *,
+        local_archive: bool = False,
+    ) -> "DraftPoster":
         channel = (env.get("SLACK_DRAFT_CHANNEL_ID") or "").strip()
         token = (env.get("SLACK_BOT_TOKEN") or "").strip()
         if not channel or not token:
             raise SettingsError("Slack の確認用チャンネル ID と Bot トークンを設定してください．")
-        return cls(WebClient(token=token, timeout=10, retry_handlers=[]), channel)
+        return cls(
+            WebClient(token=token, timeout=10, retry_handlers=[]),
+            channel,
+            local_archive=local_archive,
+        )
 
     def post(self, meeting_id: str, archive: str, draft: str, *, reviewed: bool = False) -> str:
         title = "修正版・確認用" if reviewed else "AI生成・未確認"
-        header = f"{title}\n会議 ID {meeting_id}\ngabor 保存先 {archive}\n\n"
+        location = (
+            "全文は Web UI で確認できます．" if self.local_archive else f"gabor 保存先 {archive}"
+        )
+        header = f"{title}\n会議 ID {meeting_id}\n{location}\n\n"
         content = draft.removeprefix("AI生成・未確認").lstrip("\n")
         if len(header) + len(content) > 4000:
-            suffix = "\n\n（抜粋．全文は gabor の保存先を参照してください．）"
+            destination = "Web UI" if self.local_archive else "gabor の保存先"
+            suffix = f"\n\n（抜粋．全文は {destination} を参照してください．）"
             limit = 4000 - len(header) - len(suffix)
             if limit < 0:
                 raise DraftRejected("Slack 投稿用の保存先表記が長すぎます．")

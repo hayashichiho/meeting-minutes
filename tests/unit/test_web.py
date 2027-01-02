@@ -86,6 +86,12 @@ def test_web_serves_static_assets_and_requires_same_origin_for_changes(tmp_path:
             assert reply.status == HTTPStatus.OK
             assert b"/app.js" in reply.read()
 
+            connection.request("GET", "/style.css?v=2")
+            reply = connection.getresponse()
+            assert reply.status == HTTPStatus.OK
+            assert reply.getheader("Content-Type").startswith("text/css")
+            reply.read()
+
             connection.request("GET", "/meeting.js")
             reply = connection.getresponse()
             assert reply.status == HTTPStatus.OK

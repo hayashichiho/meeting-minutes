@@ -28,7 +28,7 @@ async function meetingRequest(options) {
   return payload.meeting;
 }
 
-export function initializeMeeting() {
+export function initializeMeeting(onMeetingEnded) {
   const field = (id) => document.getElementById(`sv-${id}`);
   let meeting = null;
   let editingEntry = null;
@@ -106,7 +106,12 @@ export function initializeMeeting() {
     field("chair-field").hidden = !meeting;
     field("host").value = meeting && meeting.chair ? meeting.chair : "";
     field("host").disabled = !editable;
-    field("hostsave").hidden = !editable;
+    const hasChair = Boolean(meeting && meeting.chair);
+    const chairButton = field("hostsave");
+    chairButton.hidden = !editable;
+    chairButton.textContent = hasChair ? "変更" : "登録";
+    chairButton.classList.toggle("primary", !hasChair);
+    chairButton.classList.toggle("chair-change", hasChair);
     field("presenter-field").hidden = !live;
     field("add").hidden = !editable;
     field("end").hidden = !live;
@@ -114,7 +119,7 @@ export function initializeMeeting() {
     field("ended").hidden = !(meeting && meeting.end);
     field("endtext").textContent = displayTime(meeting && meeting.end);
     field("endedit").hidden = !editable;
-    field("recording").hidden = status !== "WAITING_RECORDING";
+    field("recording").hidden = status !== "WAITING_RECORDING" || meeting.uploadMode;
     field("recording-id").textContent = meeting ? meeting.id : "";
     renderHistory(live);
   }
@@ -142,6 +147,7 @@ export function initializeMeeting() {
         ? { id: meeting.id, revision: meeting.revision }
         : {};
       const chairDraft = field("host").value;
+      const wasEnded = Boolean(meeting && meeting.end);
       meeting = await meetingRequest({
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -153,6 +159,9 @@ export function initializeMeeting() {
         field("host").value = chairDraft;
       }
       message(success);
+      if (action === "end" || (action === "end_time" && !wasEnded)) {
+        onMeetingEnded(meeting.id);
+      }
       return true;
     } catch (error) {
       message(error.message);
@@ -181,7 +190,8 @@ export function initializeMeeting() {
     update(meeting ? "start_time" : "start", { time }, "会議開始日時を保存しました．");
   };
   field("hostsave").onclick = () => {
-    update("chair", { name: field("host").value }, "司会者を登録しました．");
+    const label = meeting && meeting.chair ? "変更" : "登録";
+    update("chair", { name: field("host").value }, `司会者を${label}しました．`);
   };
   field("speakersave").onclick = async () => {
     if (await update("present", { name: field("speaker").value })) field("speaker").value = "";

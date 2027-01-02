@@ -9,6 +9,8 @@
 | gabor | 先生の録音およびシステム出力の保存先のみ |
 | Gemini Developer API | 許可された時刻付き文字起こしを要約 |
 
+gabor 接続前は Web から録音を受け付け，確認済みの録音を既存ワーカーで処理し，成果物を実行サーバー内のローカル保管領域に保存できる．
+
 実行サーバーからgaborへSFTP，Gemini Developer APIへHTTPS，SlackへBot APIで接続する．gaborは既存のファイルサービスを使う．
 
 ## 推奨設計

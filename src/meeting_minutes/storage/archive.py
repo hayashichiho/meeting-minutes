@@ -6,12 +6,24 @@ from contextlib import AbstractContextManager, suppress
 from functools import partial
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
+from typing import Protocol
 from uuid import uuid4
 
 from paramiko import SFTPClient
 
 from ..settings import SettingsError
 from .sftp import load_sftp_settings, open_sftp
+from .source import is_file_name
+
+
+class Archive(Protocol):
+    @property
+    def directory(self) -> PurePosixPath: ...
+
+    def publish(self, meeting_id: str, revision: str, files: dict[str, bytes]) -> str: ...
+    def verify(self, location: str, expected: dict[str, str]) -> None: ...
+    def read_draft(self, location: str, expected: str) -> str: ...
 
 
 def load_archive(root: Path, env: dict[str, str | None]) -> "SFTPArchive":
@@ -38,6 +50,71 @@ def _parents(files: dict) -> list[str]:
         },
         key=lambda path: (path.count("/"), path),
     )
+
+
+class LocalArchive:
+    """Private versioned storage for processing browser uploads."""
+
+    def __init__(self, work_dir: Path) -> None:
+        self.directory = work_dir.resolve() / "local-archive"
+
+    def _target(self, location: str) -> Path:
+        path = Path(location)
+        if path.parent.parent != self.directory or path.resolve() != path:
+            raise OSError("ローカルの成果物保存先が不正です．")
+        return path
+
+    @staticmethod
+    def _read(directory: Path, name: str, digest: str) -> bytes:
+        path = directory / name
+        if (
+            not path.is_relative_to(directory)
+            or path.resolve() != path
+            or not stat.S_ISREG(path.lstat().st_mode)
+        ):
+            raise OSError("成果物の場所が不正です．")
+        data = path.read_bytes()
+        if sha256(data).hexdigest() != digest:
+            raise OSError("ローカル成果物の SHA-256 が一致しません．")
+        return data
+
+    def publish(self, meeting_id: str, revision: str, files: dict[str, bytes]) -> str:
+        if not is_file_name(meeting_id) or not is_file_name(revision):
+            raise OSError("会議 ID または成果物の版が不正です．")
+        if any(Path(name).is_absolute() or ".." in Path(name).parts for name in files):
+            raise OSError("成果物のファイル名が不正です．")
+        location = str(self.directory / meeting_id / revision)
+        target = self._target(location)
+        expected = hashes(files)
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        target.parent.mkdir(mode=0o700, exist_ok=True)
+        if not target.exists():
+            with TemporaryDirectory(prefix=".archive-", dir=target.parent) as tmp:
+                stage = Path(tmp) / "version"
+                stage.mkdir(mode=0o700)
+                for name, data in files.items():
+                    path = stage / name
+                    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    path.write_bytes(data)
+                    self._read(stage, name, expected[name])
+                try:
+                    if not target.exists():
+                        stage.rename(target)
+                except OSError:
+                    if not target.is_dir():
+                        raise
+        self.verify(location, expected)
+        return location
+
+    def verify(self, location: str, expected: dict[str, str]) -> None:
+        target = self._target(location)
+        for name, digest in expected.items():
+            if Path(name).is_absolute() or ".." in Path(name).parts:
+                raise OSError("成果物のファイル名が不正です．")
+            self._read(target, name, digest)
+
+    def read_draft(self, location: str, expected: str) -> str:
+        return self._read(self._target(location), "draft.md", expected).decode("utf-8")
 
 
 class SFTPArchive:

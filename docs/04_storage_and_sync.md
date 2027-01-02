@@ -53,3 +53,24 @@ Phase 4 の分割コマンドでは，担当者が録音の到着完了と単一
 
 ## 成果物保存
 ローカル生成→一時名でSFTP転送→サイズ/可能ならチェックサム確認→確定名にrename．対応しないサーバーでは安全な完了マーカーを検討する．既存成果物の再生成は版を分ける．
+
+## gabor に接続できるまで Web から録音を送る
+
+この運用では，録音と成果物を実行サーバー上で管理する．FFmpeg・ASR・Gemini の設定と `.env` の `WEB_UI_PASSWORD` を用意して，下記を起動する．ブラウザーで `http://127.0.0.1:8000/` を開き，ユーザー名 `review` と設定したパスワードでログインする．別端末からは SSH のローカル転送を使う．
+
+```bash
+MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.web --local --connect
+```
+
+「会議記録」で会議を終了すると，「議事録」にその会議が表示される．ここで `.m4a` または `.mp4` を選んでアップロードする．録音1件の既定上限は 4096 MiB で，Web 起動時の `--upload-limit-mib` で変更できる．
+
+録音を分割する前に，担当者が録音開始の絶対時刻と完了・連続性を確認し，「議事録」に表示された会議 ID で処理を登録する．
+
+```bash
+python -m meeting_minutes.pipeline queue 会議ID \
+  --recording-start '2027-01-02T13:00:20+09:00' --confirm-recording
+```
+
+Web 起動時に処理ワーカーも立ち上がる．アップロードと時刻確認の両方が済んだ録音を順に分割・文字起こしし，下書きと文字起こしを `app.work_dir/local-archive/` に版ごとに保存する．Web の「議事録」タブには処理状況と生成済みの下書きが反映される．確認用 Slack への下書き投稿は既存の `slack.auto_post_drafts` に従う．録音の受付とローカル下書きの閲覧だけを行う場合は `python -m meeting_minutes.web --local` を使う．
+
+処理が中断したときは，「議事録」の会議 ID を使い，`MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.pipeline run 会議ID --local --connect` で再開する．gabor 運用へ切り替える際は，既存のローカル成果物の移送と保管期限を別途決める．

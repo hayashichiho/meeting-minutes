@@ -23,7 +23,7 @@ def _local(instant: datetime) -> str:
     return instant.astimezone(JST).isoformat(timespec="seconds")[:19]
 
 
-def _time(data: dict, original: datetime | None = None) -> datetime:
+def parse_local_time(data: dict, original: datetime | None = None) -> datetime:
     value = _text(data, "time", "日時")
     try:
         if not _LOCAL_TIME.fullmatch(value):
@@ -70,7 +70,7 @@ def change_meeting(store: MeetingStore, data: dict, now: datetime) -> dict:
     if action == "start":
         if data.get("time"):
             meeting_id = store.set_manual_start(
-                WEB_CHANNEL, event, _time(data), expected_meeting_id=None
+                WEB_CHANNEL, event, parse_local_time(data), expected_meeting_id=None
             )
         else:
             meeting_id = store.start(WEB_CHANNEL, event)
@@ -94,9 +94,13 @@ def change_meeting(store: MeetingStore, data: dict, now: datetime) -> dict:
         if action == "end":
             store.end(channel, event, **target)
         else:
-            store.correct_end(channel, event, _time(data, meeting.ended_at_utc), **target)
+            store.correct_end(
+                channel, event, parse_local_time(data, meeting.ended_at_utc), **target
+            )
     elif action == "start_time":
-        store.set_manual_start(channel, event, _time(data, meeting.started_at_utc), **target)
+        store.set_manual_start(
+            channel, event, parse_local_time(data, meeting.started_at_utc), **target
+        )
     elif action == "delete":
         store.edit_presentation(
             channel, event, entry_id=_text(data, "entry", "発表"), remove=True, **target
@@ -111,7 +115,7 @@ def change_meeting(store: MeetingStore, data: dict, now: datetime) -> dict:
             event,
             entry_id=entry.entry_id if entry else None,
             name=_text(data, "name", "発表者名"),
-            started_at=_time(data, entry.started_at_utc if entry else None),
+            started_at=parse_local_time(data, entry.started_at_utc if entry else None),
             **target,
         )
     else:

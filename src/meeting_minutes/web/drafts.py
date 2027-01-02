@@ -4,13 +4,13 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from ..database import transaction
 from ..meetings import MeetingError
 from ..pipeline.deliveries import Deliveries
 from ..pipeline.drafts import DraftPoster
-from ..storage.archive import SFTPArchive, hashes
+from ..storage.archive import Archive, hashes
 from .meetings import JST
 
 MAX_DRAFT_BYTES = 512 * 1024
@@ -33,7 +33,7 @@ class Draft:
 
 
 class DraftReview:
-    def __init__(self, path: Path, archive: SFTPArchive, poster: DraftPoster | None) -> None:
+    def __init__(self, path: Path, archive: Archive, poster: DraftPoster | None) -> None:
         self.path = path
         self.archive = archive
         self.poster = poster
@@ -67,12 +67,15 @@ class DraftReview:
             result = json.loads(row["results_json"])
             if "archive" not in result:
                 continue
+            location = row["archive"] or result["archive"]
+            if PurePosixPath(location).parent.parent != self.archive.directory:
+                continue
             drafts.append(
                 Draft(
                     row["id"],
                     datetime.fromisoformat(row["started_at_utc"]),
                     row["revision"] or result["draft"],
-                    row["archive"] or result["archive"],
+                    location,
                     row["sha256"] or result["hashes"]["draft.md"],
                 )
             )

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ゼミ議事録 | 中口研究室</title>
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.js"></script>
+  <link rel="stylesheet" href="/style.css?v=4">
+  <script type="module" src="/app.js?v=5"></script>
 </head>
 <body>
 <div id="seminar-v4">
@@ -16,13 +16,13 @@
     </div>
   </header>
   <nav class="nav" aria-label="画面切替">
-    <button class="active" data-tab="control">会議操作</button>
+    <button class="active" data-tab="control">会議記録</button>
     <button data-tab="minutes">議事録</button>
   </nav>
   <main id="sv-control">
     <div class="meeting">
       <div class="heading">
-        <h1>会議操作</h1>
+        <h1>会議記録</h1>
         <span class="status wait" id="sv-state" aria-live="polite">読み込み中</span>
       </div>
       <div class="panel">
@@ -135,12 +135,30 @@
   <main id="sv-minutes" hidden>
     <div class="heading">
       <h1>議事録</h1>
-      <div class="meeting-select">
+      <div class="meeting-select" id="sv-draft-picker" hidden>
         <label for="sv-doclist">会議日時</label>
         <select id="sv-doclist"></select>
       </div>
     </div>
-    <div class="docs">
+    <p class="draft-empty" id="sv-draft-empty" role="status">議事録を読み込み中…</p>
+    <section class="panel section" id="sv-recording-content" hidden>
+      <div class="row">
+        <h2 id="sv-recording-heading">録音</h2>
+        <span class="status wait" id="sv-recording-status"></span>
+      </div>
+      <form id="sv-upload" hidden>
+        <div class="field">
+          <label for="sv-recording-file">録音ファイル（.m4a または .mp4）</label>
+          <input id="sv-recording-file" type="file" accept=".m4a,.mp4" required>
+        </div>
+        <div class="actions">
+          <button class="primary" id="sv-upload-send">録音をアップロード</button>
+        </div>
+      </form>
+      <p class="micro">処理に使う会議 ID <code id="sv-upload-id"></code></p>
+      <p class="feedback" id="sv-upload-message" role="status"></p>
+    </section>
+    <div class="docs" id="sv-draft-content" hidden>
       <section class="panel">
         <div class="editorhead">
           <div><h2 id="sv-title"></h2><div class="micro" id="sv-meta"></div></div>
@@ -148,7 +166,7 @@
         </div>
         <textarea id="sv-editor" class="editor" aria-label="議事録本文" spellcheck="false" disabled></textarea>
         <div class="docfoot">
-          <span class="micro" id="sv-saveinfo" aria-live="polite">議事録を読み込み中…</span>
+          <span class="micro" id="sv-saveinfo" aria-live="polite"></span>
           <div class="actions">
             <button id="sv-draft-refresh" hidden>最新版を開く</button>
             <button id="sv-draft-save" disabled>修正版を保存</button>

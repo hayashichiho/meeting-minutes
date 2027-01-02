@@ -26,7 +26,7 @@ from ..settings import (
     load_storage_settings,
     runtime_dry_run,
 )
-from ..storage.archive import load_archive
+from ..storage.archive import LocalArchive, load_archive
 from ..storage.discovery import RecordingDiscovery
 from ..storage.sftp import connect_sftp, load_sftp_settings
 from ..storage.store import RecordingStore
@@ -39,7 +39,7 @@ from .deliveries import Deliveries
 from .drafts import DraftPostError, DraftPoster
 from .jobs import JobStore, PipelineError
 from .service import Pipeline
-from .watch import ConfirmedRecordings, watch
+from .watch import ConfirmedRecordings, watch, watch_uploads
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -54,11 +54,15 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--confirm-recording", action="store_true")
     run.add_argument("--metadata", type=Path)
     run.add_argument("--model-dir", type=Path)
+    run.add_argument(
+        "--local", action="store_true", help="Web アップロード用のローカル保存先を使う"
+    )
     test = commands.add_parser("test-slack", help="確認用チャンネルに固定文を投稿する")
     test.add_argument("--connect", required=True, action="store_true")
     monitor = commands.add_parser("watch", help="gabor を監視し，確認済み録音を処理する")
     monitor.add_argument("--connect", required=True, action="store_true")
     monitor.add_argument("--model-dir", type=Path)
+    monitor.add_argument("--local", action="store_true", help="Web からのアップロードを待つ")
     queue = commands.add_parser("queue", help="確認済み録音を自動処理に登録する")
     queue.add_argument("meeting_id")
     queue.add_argument("--recording-start", required=True)
@@ -75,10 +79,10 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _poster(root: Path, env: dict[str, str | None]) -> DraftPoster | None:
+def _poster(root: Path, env: dict[str, str | None], *, local: bool) -> DraftPoster | None:
     if not load_draft_posting(root):
         return None
-    return DraftPoster.from_environment(env)
+    return DraftPoster.from_environment(env, local_archive=local)
 
 
 def _pipeline(
@@ -88,6 +92,8 @@ def _pipeline(
     meetings: MeetingStore,
     jobs: JobStore,
     model_dir: Path | None,
+    *,
+    local: bool = False,
 ) -> Pipeline:
     recordings = RecordingStore(settings.database_path)
     audio = load_audio_settings(root)
@@ -114,8 +120,8 @@ def _pipeline(
             model=gemini.model,
             endpoint=GEMINI_API_URL,
         ),
-        load_archive(root, env),
-        _poster(root, env),
+        LocalArchive(settings.work_dir) if local else load_archive(root, env),
+        _poster(root, env, local=local),
     )
 
 
@@ -182,11 +188,16 @@ def main() -> None:
         if runtime_dry_run(settings, env):
             raise SettingsError("app.dry_run が有効です．")
         if args.command == "watch":
-            pipeline = _pipeline(root, settings, env, meetings, jobs, args.model_dir)
-            discovery = RecordingDiscovery(
-                pipeline.recordings, settings.work_dir, load_storage_settings(root)
+            pipeline = _pipeline(
+                root, settings, env, meetings, jobs, args.model_dir, local=args.local
             )
             confirmed = ConfirmedRecordings(settings.database_path)
+            storage = load_storage_settings(root)
+            if args.local:
+                print("Web アップロードの処理を待機しています．", flush=True)
+                watch_uploads(pipeline, confirmed, min(2, storage.poll_interval_sec))
+                return
+            discovery = RecordingDiscovery(pipeline.recordings, settings.work_dir, storage)
             deliveries = Deliveries(settings.database_path)
             with connect_sftp(load_sftp_settings(root, env)) as source:
                 watch(discovery, source, pipeline, confirmed, deliveries, pipeline.poster)
@@ -203,7 +214,13 @@ def main() -> None:
                 offset_seconds=args.offset_seconds,
                 confirmed=args.confirm_recording,
             )
-        pipeline = _pipeline(root, settings, env, meetings, jobs, args.model_dir)
+        if args.local:
+            recording = RecordingStore(settings.database_path).get(args.meeting_id)
+            if recording is None or not recording.source.path.startswith("web-upload/"):
+                raise PipelineError("Web からアップロードした録音の会議 ID を指定してください．")
+            if timing is None and jobs.get(args.meeting_id) is None:
+                timing = ConfirmedRecordings(settings.database_path).timing(args.meeting_id)
+        pipeline = _pipeline(root, settings, env, meetings, jobs, args.model_dir, local=args.local)
         job = pipeline.run(args.meeting_id, timing, args.metadata)
         print(f"議事録ジョブ完了（会議 ID {job.meeting_id}）．")
     except (SettingsError, PipelineError, AudioError, DraftPostError) as exc:

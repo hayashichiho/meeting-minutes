@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest.mock import Mock
 
 import pytest
@@ -40,7 +40,11 @@ def test_edited_draft_has_its_own_archive_and_one_slack_post(tmp_path: Path) -> 
         assert hashes(archives[location])["draft.md"] == expected
         return archives[location]["draft.md"].decode()
 
-    archive = Mock(publish=Mock(side_effect=publish), read_draft=Mock(side_effect=read))
+    archive = Mock(
+        directory=PurePosixPath("/archive"),
+        publish=Mock(side_effect=publish),
+        read_draft=Mock(side_effect=read),
+    )
     poster = Mock(channel="C_DRAFT")
     poster.post.return_value = "123456.000001"
     review = DraftReview(path, archive, poster)

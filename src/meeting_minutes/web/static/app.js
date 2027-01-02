@@ -1,6 +1,11 @@
 import { initializeMeeting } from "./meeting.js";
 import { initializeMinutes } from "./minutes.js";
 
+const theme = new URLSearchParams(window.location.search).get("theme");
+if (theme === "light" || theme === "dark") {
+  document.documentElement.dataset.theme = theme;
+}
+
 const tabs = document.querySelectorAll("[data-tab]");
 
 for (const tab of tabs) {
@@ -15,5 +20,4 @@ for (const tab of tabs) {
   tab.setAttribute("aria-pressed", String(tab.classList.contains("active")));
 }
 
-initializeMeeting();
-initializeMinutes();
+initializeMeeting(initializeMinutes());
