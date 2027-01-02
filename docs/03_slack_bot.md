@@ -31,7 +31,7 @@ python -m meeting_minutes.pipeline queue <会議ID> \
 
 ## Web で修正して投稿
 
-`.env` に `WEB_UI_PASSWORD` を設定して起動する．ブラウザーのログイン画面ではユーザー名 `review` と設定したパスワードを入力する．別端末から利用する場合は SSH のローカル転送を使う．
+`.env` に `WEB_UI_PASSWORD` を設定して起動する．ブラウザーのログイン画面で設定したパスワードを入力する．別端末から利用する場合は SSH のローカル転送を使う．
 
 ```bash
 MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.web --connect

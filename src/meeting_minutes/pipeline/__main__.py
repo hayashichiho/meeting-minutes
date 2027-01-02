@@ -36,7 +36,7 @@ from ..transcription.splitting import AudioSplitter
 from ..transcription.transcripts import TranscriptWriter
 from ..transcription.whisper import FasterWhisper
 from .deliveries import Deliveries
-from .drafts import DraftPostError, DraftPoster
+from .drafts import DraftPoster, DraftPostError
 from .jobs import JobStore, PipelineError
 from .service import Pipeline
 from .watch import ConfirmedRecordings, watch, watch_uploads

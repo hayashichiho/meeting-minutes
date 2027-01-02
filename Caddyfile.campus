@@ -1,0 +1,20 @@
+{
+	admin off
+	auto_https disable_redirects
+	default_sni {$MEETING_MINUTES_CAMPUS_IP}
+	skip_install_trust
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://{$MEETING_MINUTES_CAMPUS_IP}:{$MEETING_MINUTES_CAMPUS_PORT} {
+	tls internal
+	@campus remote_ip {$MEETING_MINUTES_CAMPUS_CIDRS}
+	handle @campus {
+		reverse_proxy web:{$MEETING_MINUTES_PORT}
+	}
+	handle {
+		respond 403
+	}
+}

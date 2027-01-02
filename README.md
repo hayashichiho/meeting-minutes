@@ -43,7 +43,7 @@ GPU環境でのみ必要に応じて `python -m pip install -e '.[asr]'` を実�
 
 ## Web UI の起動
 
-リポジトリのルートで起動し，ブラウザーで `http://127.0.0.1:8000/` を開く．
+`.env` に `WEB_UI_PASSWORD` を設定し，リポジトリのルートで起動する．ブラウザーで `http://127.0.0.1:8000/` を開き，設定したパスワードを入力する．
 
 ```bash
 python -m meeting_minutes.web
@@ -54,6 +54,8 @@ python -m meeting_minutes.web
 Web UI の Python コードは `src/meeting_minutes/web/`，HTML・CSS・JavaScript は同パッケージの `static/` にある．`--connect` を指定すると，「議事録」タブで gabor の下書きを読み込み，修正版を保存して確認用 Slack に投稿できる．[設定・テスト投稿・監視手順](docs/03_slack_bot.md) を参照する．
 
 gabor に接続できるまでの録音アップロードは [Web から録音を送る手順](docs/04_storage_and_sync.md#gabor-に接続できるまで-web-から録音を送る) を参照する．
+
+実行サーバーで端末を閉じた後も動かす場合は [Docker Compose での常駐化](docs/10_environment.md#docker-compose-での常駐化) を使う．
 
 ## 設定
 
@@ -69,6 +71,10 @@ gabor に接続できるまでの録音アップロードは [Web から録音�
 確定した文字起こしから下書きを生成する手順は [Gemini API と議事録](docs/06_llm_and_minutes.md) を参照する．
 
 録音の取得後にジョブを開始・再開する方法は [テスト・運用](docs/08_testing_operations.md) を参照する．
+
+## CI/CD
+
+GitHub Actions はプッシュと PR で Python 3.11・3.12 のテスト，JavaScript の構文チェックを実行する．`master` に含まれるコミットに `pyproject.toml` のバージョンと一致するタグ（例 `v0.1.0`）を付けてプッシュすると，テスト通過後に wheel とソース配布物を GitHub Releases に掲載する．[配布手順](docs/08_testing_operations.md#cicd)
 
 ## 資料
 

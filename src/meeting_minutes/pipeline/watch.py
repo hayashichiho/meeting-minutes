@@ -2,6 +2,7 @@
 
 from contextlib import ExitStack
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from sqlite3 import SQLITE_BUSY, SQLITE_LOCKED, Connection, OperationalError
 from time import sleep
@@ -13,7 +14,7 @@ from ..storage.discovery import RecordingDiscovery
 from ..storage.source import RecordingSource
 from ..transcription.boundaries import RecordingTiming
 from .deliveries import Deliveries
-from .drafts import DraftPostError, DraftPoster
+from .drafts import DraftPoster, DraftPostError
 from .jobs import PipelineError
 from .service import Pipeline
 
@@ -145,9 +146,10 @@ def watch(
                     deliveries.send(
                         key,
                         poster.channel,
-                        lambda: poster.notify(
+                        partial(
+                            poster.notify,
                             f"gabor の録音フォルダが更新されました．\n"
-                            f"会議 ID {result.meeting_id} の録音を取得しました．"
+                            f"会議 ID {result.meeting_id} の録音を取得しました．",
                         ),
                         retry_rejected=False,
                     )

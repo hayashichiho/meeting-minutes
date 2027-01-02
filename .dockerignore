@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!README.md
+!pyproject.toml
+!src/
+!src/meeting_minutes/
+!src/meeting_minutes/**
+**/__pycache__/
+**/*.py[cod]

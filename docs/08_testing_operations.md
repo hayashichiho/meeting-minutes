@@ -59,3 +59,16 @@ Slack 投稿の成否が不明な場合は，`status` に表示されるチャ�
 python -m meeting_minutes.pipeline resolve-post <会議ID> --message-ts 1760000000.123456
 python -m meeting_minutes.pipeline resolve-post <会議ID> --no-post-found
 ```
+
+## CI/CD
+
+プッシュと PR では GitHub Actions が Python 3.11・3.12 で pytest を実行し，JavaScript の構文も検査する．合成音声を使うテストのために FFmpeg と ffprobe を用意する．Slack，Gemini，gabor の本番設定や認証情報は CI に渡さない．
+
+配布するときは `pyproject.toml` のバージョンを確認し，`master` にマージ済みの配布対象コミットへ同じバージョンのタグを付ける．次は，対象コミットをチェックアウト済みでバージョンが `0.1.0` の場合の例．
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Actions のテストが通過すると，wheel とソース配布物を組み立て，wheel に Web のログイン画面と静的ファイルが含まれることを確認する．配布物は GitHub Releases に掲載される．実行サーバーへの配置と起動は [環境セットアップ](10_environment.md) に従って行う．

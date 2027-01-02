@@ -56,7 +56,7 @@ Phase 4 の分割コマンドでは，担当者が録音の到着完了と単一
 
 ## gabor に接続できるまで Web から録音を送る
 
-この運用では，録音と成果物を実行サーバー上で管理する．FFmpeg・ASR・Gemini の設定と `.env` の `WEB_UI_PASSWORD` を用意して，下記を起動する．ブラウザーで `http://127.0.0.1:8000/` を開き，ユーザー名 `review` と設定したパスワードでログインする．別端末からは SSH のローカル転送を使う．
+この運用では，録音と成果物を実行サーバー上で管理する．FFmpeg・ASR・Gemini の設定と `.env` の `WEB_UI_PASSWORD` を用意して，下記を起動する．ブラウザーで `http://127.0.0.1:8000/` を開き，設定したパスワードでログインする．別端末からは SSH のローカル転送を使う．
 
 ```bash
 MEETING_MINUTES_DRY_RUN=false python -m meeting_minutes.web --local --connect

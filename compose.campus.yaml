@@ -1,0 +1,24 @@
+services:
+  web:
+    environment:
+      MEETING_MINUTES_HTTPS_ORIGIN: "https://${MEETING_MINUTES_CAMPUS_IP:?学内向けIPを指定してください}:${MEETING_MINUTES_CAMPUS_PORT:-8443}"
+
+  campus:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      MEETING_MINUTES_CAMPUS_IP: "${MEETING_MINUTES_CAMPUS_IP}"
+      MEETING_MINUTES_CAMPUS_PORT: "${MEETING_MINUTES_CAMPUS_PORT:-8443}"
+      MEETING_MINUTES_CAMPUS_CIDRS: "${MEETING_MINUTES_CAMPUS_CIDRS:?許可する学内サブネットを指定してください}"
+      MEETING_MINUTES_PORT: "${MEETING_MINUTES_PORT:-8000}"
+    ports:
+      - "${MEETING_MINUTES_CAMPUS_IP}:${MEETING_MINUTES_CAMPUS_PORT:-8443}:${MEETING_MINUTES_CAMPUS_PORT:-8443}"
+    volumes:
+      - ./Caddyfile.campus:/etc/caddy/Caddyfile:ro
+      - campus_caddy_data:/data
+
+volumes:
+  campus_caddy_data:

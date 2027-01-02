@@ -1,0 +1,12 @@
+services:
+  web:
+    image: meeting-minutes-local:gpu
+    build:
+      target: gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

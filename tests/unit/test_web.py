@@ -4,6 +4,7 @@ from http import HTTPStatus
 from http.client import HTTPConnection
 from pathlib import Path
 from threading import Thread
+from urllib.parse import urlencode
 from uuid import uuid4
 
 import pytest
@@ -76,12 +77,70 @@ def test_legacy_meeting_is_read_and_updated_without_moving_rows(tmp_path: Path) 
 
 def test_web_serves_static_assets_and_requires_same_origin_for_changes(tmp_path: Path) -> None:
     store = MeetingStore(tmp_path / "meetings.sqlite3")
-    with MeetingWebServer(0, store) as server:
+    password = "example-test-password"
+    https_origin = "https://192.0.2.1:8443"
+    with MeetingWebServer(0, store, password=password, https_origin=https_origin) as server:
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         thread.start()
         connection = HTTPConnection("127.0.0.1", server.server_port, timeout=2)
         try:
             connection.request("GET", "/")
+            reply = connection.getresponse()
+            assert reply.status == HTTPStatus.SEE_OTHER
+            assert reply.getheader("Location") == "/login"
+            reply.read()
+
+            connection.request("GET", "/api/meeting")
+            reply = connection.getresponse()
+            assert reply.status == HTTPStatus.UNAUTHORIZED
+            reply.read()
+
+            connection.request("GET", "/login")
+            reply = connection.getresponse()
+            assert reply.status == HTTPStatus.OK
+            login = reply.read()
+            assert b'name="password"' in login
+            assert b'name="username"' not in login
+
+            form = {"Content-Type": "application/x-www-form-urlencoded", "Origin": server.origin}
+            connection.request(
+                "POST",
+                "/login",
+                urlencode({"password": password}),
+                {**form, "Origin": "https://example.invalid"},
+            )
+            reply = connection.getresponse()
+            assert reply.status == HTTPStatus.FORBIDDEN
+            assert reply.getheader("Set-Cookie") is None
+            reply.read()
+
+            connection.request("POST", "/login", urlencode({"password": "wrong-password"}), form)
+            reply = connection.getresponse()
+            assert reply.status == HTTPStatus.UNAUTHORIZED
+            assert reply.getheader("Set-Cookie") is None
+            reply.read()
+
+            connection.request(
+                "POST",
+                "/login",
+                urlencode({"password": password}),
+                {**form, "Host": "192.0.2.1:8443", "Origin": https_origin},
+            )
+            reply = connection.getresponse()
+            assert reply.status == HTTPStatus.SEE_OTHER
+            assert "Secure" in (reply.getheader("Set-Cookie") or "")
+            reply.read()
+
+            connection.request("POST", "/login", urlencode({"password": password}), form)
+            reply = connection.getresponse()
+            assert reply.status == HTTPStatus.SEE_OTHER
+            assert reply.getheader("Location") == "/"
+            cookie = reply.getheader("Set-Cookie")
+            assert cookie is not None and "HttpOnly" in cookie and "SameSite=Strict" in cookie
+            session = {"Cookie": cookie.split(";", 1)[0]}
+            reply.read()
+
+            connection.request("GET", "/", headers=session)
             reply = connection.getresponse()
             assert reply.status == HTTPStatus.OK
             assert b"/app.js" in reply.read()
@@ -92,13 +151,17 @@ def test_web_serves_static_assets_and_requires_same_origin_for_changes(tmp_path:
             assert reply.getheader("Content-Type").startswith("text/css")
             reply.read()
 
-            connection.request("GET", "/meeting.js")
+            connection.request("GET", "/meeting.js", headers=session)
             reply = connection.getresponse()
             assert reply.status == HTTPStatus.OK
             assert b"initializeMeeting" in reply.read()
 
             data = json.dumps({"action": "start", "request_id": str(uuid4())})
-            headers = {"Content-Type": "application/json", "Origin": "https://example.invalid"}
+            headers = {
+                **session,
+                "Content-Type": "application/json",
+                "Origin": "https://example.invalid",
+            }
             connection.request("POST", "/api/meeting", data, headers)
             reply = connection.getresponse()
             assert reply.status == HTTPStatus.FORBIDDEN
