@@ -1,0 +1,8 @@
+services:
+  web:
+    image: meeting-minutes-local:cpu
+    build:
+      target: cpu
+    command: ["python", "-m", "meeting_minutes.web", "--local", "--connect", "--bind", "0.0.0.0", "--port", "${MEETING_MINUTES_PORT:-8000}"]
+    environment:
+      MEETING_MINUTES_DRY_RUN: "false"

@@ -1,0 +1,49 @@
+name: meeting-minutes
+
+services:
+  web:
+    image: meeting-minutes-local:web
+    build:
+      context: .
+      target: web
+    user: "${MEETING_MINUTES_UID:?指定が必要です}:${MEETING_MINUTES_GID:?指定が必要です}"
+    working_dir: "${MEETING_MINUTES_ROOT:?指定が必要です}"
+    command: ["python", "-m", "meeting_minutes.web", "--local", "--bind", "0.0.0.0", "--port", "${MEETING_MINUTES_PORT:-8000}"]
+    init: true
+    restart: unless-stopped
+    stop_signal: SIGINT
+    stop_grace_period: 20s
+    environment:
+      MEETING_MINUTES_PORT: "${MEETING_MINUTES_PORT:-8000}"
+      HF_HOME: "${MEETING_MINUTES_ROOT}/var/cache/huggingface"
+    ports:
+      - "127.0.0.1:${MEETING_MINUTES_PORT:-8000}:${MEETING_MINUTES_PORT:-8000}"
+    volumes:
+      - type: bind
+        source: "${MEETING_MINUTES_ROOT}/.env"
+        target: "${MEETING_MINUTES_ROOT}/.env"
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${MEETING_MINUTES_ROOT}/config"
+        target: "${MEETING_MINUTES_ROOT}/config"
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${MEETING_MINUTES_ROOT}/var"
+        target: "${MEETING_MINUTES_ROOT}/var"
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['MEETING_MINUTES_PORT'] + '/login', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
