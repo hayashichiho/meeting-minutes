@@ -53,6 +53,8 @@ python -m meeting_minutes.web
 
 Web UI の Python コードは `src/meeting_minutes/web/`，HTML・CSS・JavaScript は同パッケージの `static/` にある．`--connect` を指定すると，「議事録」タブで gabor の下書きを読み込み，修正版を保存して確認用 Slack に投稿できる．[設定・テスト投稿・監視手順](docs/03_slack_bot.md) を参照する．
 
+gabor に接続できるまでの録音アップロードは [Web から録音を送る手順](docs/04_storage_and_sync.md#gabor-に接続できるまで-web-から録音を送る) を参照する．
+
 ## 設定
 
 - .env：認証情報・サーバー・チャンネル・パス（Git管理対象外）
