@@ -74,7 +74,7 @@ gabor に接続できるまでの録音アップロードは [Web から録音�
 
 ## CI/CD
 
-GitHub Actions はプッシュと PR で Python 3.11・3.12 のテスト，JavaScript の構文チェックを実行する．`master` に含まれるコミットに `pyproject.toml` のバージョンと一致するタグ（例 `v0.1.0`）を付けてプッシュすると，テスト通過後に wheel とソース配布物を GitHub Releases に掲載する．[配布手順](docs/08_testing_operations.md#cicd)
+GitHub Actions はプッシュと PR で Python 3.11・3.12 のテスト，JavaScript の構文チェックを実行する．PR を `master` にマージすると，テスト通過後に `pyproject.toml` のバージョン（例 `v0.1.0`）を GitHub Releases に自動掲載する．既に配布したバージョンは，次の配布時にバージョンを上げる．[配布手順](docs/08_testing_operations.md#cicd)
 
 ## 資料
 
