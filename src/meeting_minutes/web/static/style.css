@@ -234,3 +234,9 @@ body { margin: 0; padding: 24px; background: inherit; }
 #seminar-v4 .table th:last-child{width:110px}
 
 #seminar-v4 .meeting-select label{display:none}}
+
+#seminar-v4.login{max-width:420px;margin:clamp(28px,12vh,120px) auto}
+#seminar-v4.login main{padding:clamp(24px,5vw,40px)}
+#seminar-v4.login .field{margin:22px 0 0}
+#seminar-v4.login .error:not(:empty){margin-top:8px}
+#seminar-v4.login button{width:100%;margin-top:18px}

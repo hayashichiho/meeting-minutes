@@ -2,14 +2,15 @@
 
 import argparse
 import json
-from base64 import b64encode
 from contextlib import nullcontext
 from datetime import UTC, datetime
 from hmac import compare_digest
 from http import HTTPStatus
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
+from secrets import token_urlsafe
 from sqlite3 import Error as SQLiteError
 from subprocess import Popen
 from urllib.parse import parse_qs, urlsplit
@@ -19,7 +20,7 @@ from slack_sdk.errors import SlackClientError
 
 from ..meeting_store import MeetingStore
 from ..meetings import MeetingError
-from ..pipeline.drafts import DraftPostError, DraftPoster
+from ..pipeline.drafts import DraftPoster, DraftPostError
 from ..pipeline.jobs import JobStore, PipelineError
 from ..settings import (
     SettingsError,
@@ -45,6 +46,8 @@ _ASSETS = {
 _API = "/api/meeting"
 _DRAFTS = "/api/drafts"
 _UPLOAD = "/api/upload"
+_LOGIN = "/login"
+_SESSION_COOKIE = "meeting_minutes_session"
 _MAX_REQUEST = 8192
 
 
@@ -56,21 +59,44 @@ class MeetingWebServer(ThreadingHTTPServer):
         *,
         review: DraftReview | None = None,
         uploads: RecordingUploads | None = None,
-        password: str = "",
+        password: str,
         worker: Popen | None = None,
+        bind: str = "127.0.0.1",
+        https_origin: str = "",
     ) -> None:
         self.store = store
         self.review = review
-        if uploads is not None and not password:
-            raise ValueError("録音アップロードには認証が必要です．")
+        if not password.strip():
+            raise ValueError("WEB_UI_PASSWORD を設定してください．")
         self.uploads = uploads
         self.worker = worker
-        self.authorization = (
-            b"Basic " + b64encode(f"review:{password}".encode()) if password else None
-        )
-        super().__init__(("127.0.0.1", port), MeetingHandler)
+        self.password = password.encode()
+        self.session_token = token_urlsafe(32).encode()
+        self.https_origin = self._https_origin(https_origin)
+        super().__init__((bind, port), MeetingHandler)
         self.host = f"127.0.0.1:{self.server_port}"
         self.origin = f"http://{self.host}"
+        self.origins = {self.host: self.origin}
+        if self.https_origin:
+            self.origins[urlsplit(self.https_origin).netloc] = self.https_origin
+
+    @staticmethod
+    def _https_origin(value: str) -> str:
+        if not value:
+            return ""
+        url = urlsplit(value)
+        if (
+            url.scheme != "https"
+            or not url.hostname
+            or url.username is not None
+            or url.path not in {"", "/"}
+            or url.query
+            or url.fragment
+        ):
+            raise ValueError("MEETING_MINUTES_HTTPS_ORIGIN には HTTPS の接続先を指定してください．")
+        port = f":{url.port}" if url.port not in (None, 443) else ""
+        host = f"[{url.hostname}]" if ":" in url.hostname else url.hostname
+        return f"https://{host}{port}"
 
 
 class MeetingHandler(BaseHTTPRequestHandler):
@@ -88,26 +114,79 @@ class MeetingHandler(BaseHTTPRequestHandler):
     def _json(self, status: HTTPStatus, value: dict) -> None:
         self._write(status, json.dumps(value, ensure_ascii=False).encode(), "application/json")
 
-    def _allowed(self) -> bool:
-        if self.headers.get("Host") != self.server.host:
+    def _same_host(self) -> bool:
+        if self._origin() is None:
             self._json(HTTPStatus.FORBIDDEN, {"error": "指定の URL を開いてください．"})
-            return False
-        expected = self.server.authorization
-        if expected is not None and not compare_digest(
-            self.headers.get("Authorization", "").encode(), expected
-        ):
-            self.send_response(HTTPStatus.UNAUTHORIZED)
-            self.send_header("WWW-Authenticate", 'Basic realm="Meeting Minutes", charset="UTF-8"')
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", "0")
-            self.end_headers()
             return False
         return True
 
+    def _origin(self) -> str | None:
+        return self.server.origins.get(self.headers.get("Host", "").lower())
+
+    def _signed_in(self) -> bool:
+        try:
+            cookies = SimpleCookie(self.headers.get("Cookie", ""))
+        except CookieError:
+            return False
+        session = cookies.get(_SESSION_COOKIE)
+        return session is not None and compare_digest(
+            session.value.encode(), self.server.session_token
+        )
+
+    def _redirect(self, destination: str, *, cookie: str | None = None) -> None:
+        self.send_response(HTTPStatus.SEE_OTHER)
+        self.send_header("Location", destination)
+        if cookie is not None:
+            self.send_header("Set-Cookie", cookie)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _login_page(self, status: HTTPStatus = HTTPStatus.OK, message: str = "") -> None:
+        asset = files(__package__).joinpath("static", "login.html")
+        body = asset.read_text(encoding="utf-8").replace("{{error}}", message)
+        self._write(status, body.encode(), "text/html")
+
+    def _login(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if (
+                not 0 < length <= _MAX_REQUEST
+                or self.headers.get_content_type() != "application/x-www-form-urlencoded"
+            ):
+                raise ValueError
+            fields = parse_qs(self.rfile.read(length).decode("utf-8"), max_num_fields=4)
+        except ValueError:
+            self._login_page(HTTPStatus.BAD_REQUEST, "パスワードを入力してください．")
+            return
+        if not compare_digest(fields.get("password", [""])[0].encode(), self.server.password):
+            self._login_page(HTTPStatus.UNAUTHORIZED, "パスワードが一致しません．")
+            return
+        cookie = SimpleCookie()
+        cookie[_SESSION_COOKIE] = self.server.session_token.decode()
+        cookie[_SESSION_COOKIE]["path"] = "/"
+        cookie[_SESSION_COOKIE]["httponly"] = True
+        cookie[_SESSION_COOKIE]["samesite"] = "Strict"
+        if self.server.https_origin and self._origin() == self.server.https_origin:
+            cookie[_SESSION_COOKIE]["secure"] = True
+        self._redirect("/", cookie=cookie[_SESSION_COOKIE].OutputString())
+
     def do_GET(self) -> None:
-        if not self._allowed():
+        if not self._same_host():
             return
         request = urlsplit(self.path)
+        if request.path == _LOGIN:
+            if self._signed_in():
+                self._redirect("/")
+            else:
+                self._login_page()
+            return
+        if request.path != "/style.css" and not self._signed_in():
+            if request.path == "/":
+                self._redirect(_LOGIN)
+            else:
+                self._json(HTTPStatus.UNAUTHORIZED, {"error": "ログインしてください．"})
+            return
         if request.path == _DRAFTS:
             review = self.server.review
             if review is None:
@@ -161,12 +240,18 @@ class MeetingHandler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.NOT_FOUND, {"error": "ページが見つかりません．"})
 
     def do_POST(self) -> None:
-        if not self._allowed():
+        if not self._same_host():
             return
-        if self.headers.get("Origin") != self.server.origin:
+        if self.headers.get("Origin") != self._origin():
             self._json(HTTPStatus.FORBIDDEN, {"error": "指定の URL を開いてください．"})
             return
         route = urlsplit(self.path)
+        if route.path == _LOGIN:
+            self._login()
+            return
+        if not self._signed_in():
+            self._json(HTTPStatus.UNAUTHORIZED, {"error": "ログインしてください．"})
+            return
         if route.path == _UPLOAD and self.server.uploads is not None:
             self._upload(parse_qs(route.query))
             return
@@ -182,8 +267,8 @@ class MeetingHandler(BaseHTTPRequestHandler):
                 raise ValueError
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
-                raise ValueError
-        except ValueError:
+                raise TypeError
+        except (ValueError, TypeError):
             self._json(HTTPStatus.BAD_REQUEST, {"error": "入力内容を確認してください．"})
             return
         try:
@@ -243,6 +328,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="ローカルで会議操作 Web UI を起動する")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument(
+        "--bind",
+        choices=("127.0.0.1", "0.0.0.0"),
+        default="127.0.0.1",
+        help="待ち受けアドレス．Docker コンテナ内でのみ 0.0.0.0 を指定する",
+    )
+    parser.add_argument(
         "--connect", action="store_true", help="gabor の下書き表示と確認用投稿を有効化"
     )
     parser.add_argument(
@@ -259,17 +350,16 @@ def main() -> None:
     try:
         root = Path.cwd()
         settings = load_settings(root)
+        env = load_environment(root)
+        password = env.get("WEB_UI_PASSWORD") or ""
+        if not password.strip():
+            raise SettingsError("WEB_UI_PASSWORD を設定してください．")
         store = MeetingStore(settings.database_path)
         review = None
         uploads = None
-        password = ""
         if args.local or args.connect:
-            env = load_environment(root)
             if args.connect and runtime_dry_run(settings, env):
                 raise SettingsError("app.dry_run が有効です．")
-            password = env.get("WEB_UI_PASSWORD") or ""
-            if not password.strip():
-                raise SettingsError("WEB_UI_PASSWORD を設定してください．")
             archive = LocalArchive(settings.work_dir) if args.local else load_archive(root, env)
             poster = (
                 DraftPoster.from_environment(env, local_archive=args.local)
@@ -283,7 +373,13 @@ def main() -> None:
                     store, settings.work_dir, args.upload_limit_mib * 1024 * 1024
                 )
         with MeetingWebServer(
-            args.port, store, review=review, uploads=uploads, password=password
+            args.port,
+            store,
+            review=review,
+            uploads=uploads,
+            password=password,
+            bind=args.bind,
+            https_origin=env.get("MEETING_MINUTES_HTTPS_ORIGIN") or "",
         ) as server:
             print(f"会議操作 Web UI {server.origin}/", flush=True)
             worker_context = local_worker() if args.local and args.connect else nullcontext()
