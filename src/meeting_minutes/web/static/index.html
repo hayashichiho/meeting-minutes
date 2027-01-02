@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ゼミ議事録 | 中口研究室</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+<div id="seminar-v4">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">議</div>
+      <div><strong>ゼミ議事録</strong><div class="micro">中口研究室</div></div>
+    </div>
+  </header>
+  <nav class="nav" aria-label="画面切替">
+    <button class="active" data-tab="control">会議操作</button>
+    <button data-tab="minutes">議事録</button>
+  </nav>
+  <main id="sv-control">
+    <div class="meeting">
+      <div class="heading">
+        <h1>会議操作</h1>
+        <span class="status wait" id="sv-state" aria-live="polite">読み込み中</span>
+      </div>
+      <div class="panel">
+        <section class="section">
+          <div class="row">
+            <div>
+              <div class="micro">会議開始日時（JST）</div>
+              <div class="time" id="sv-starttext">—</div>
+            </div>
+            <div class="aligned-tools">
+              <button class="ghost" id="sv-startedit" hidden>編集</button>
+            </div>
+          </div>
+          <div class="editbox" id="sv-startbox" hidden>
+            <label for="sv-startinput">会議開始日時（JST）</label>
+            <input type="datetime-local" id="sv-startinput" step="1">
+            <div class="actions">
+              <button data-hide="startbox">キャンセル</button>
+              <button class="primary" id="sv-startsave">保存</button>
+            </div>
+          </div>
+          <div class="field" id="sv-chair-field" hidden>
+            <label for="sv-host">司会者名</label>
+            <div class="entry">
+              <input id="sv-host" maxlength="75" placeholder="司会者の名前を入力">
+              <button class="primary" id="sv-hostsave">登録</button>
+            </div>
+          </div>
+          <div class="field" id="sv-presenter-field" hidden>
+            <label for="sv-speaker">発表者名</label>
+            <div class="entry">
+              <input id="sv-speaker" maxlength="75" placeholder="次の発表者の名前を入力">
+              <button class="primary" id="sv-speakersave">発表開始</button>
+            </div>
+          </div>
+        </section>
+        <section class="section">
+          <div class="historytop">
+            <h2>発表履歴</h2>
+            <button class="add" id="sv-add" hidden>追加</button>
+          </div>
+          <table class="table">
+            <thead><tr><th>開始時刻</th><th>発表者名</th><th aria-label="編集・削除"></th></tr></thead>
+            <tbody id="sv-history"></tbody>
+          </table>
+          <div class="editbox" id="sv-entrybox" hidden>
+            <div class="row"><strong id="sv-editheading">発表履歴を編集</strong></div>
+            <div class="editgrid">
+              <div>
+                <label for="sv-editname">発表者名</label>
+                <input id="sv-editname" maxlength="75">
+              </div>
+              <div>
+                <label for="sv-edittime">発表開始日時（JST）</label>
+                <input id="sv-edittime" type="datetime-local" step="1">
+              </div>
+            </div>
+            <div class="actions">
+              <button data-hide="entrybox">キャンセル</button>
+              <button class="primary" id="sv-entrysave">保存</button>
+            </div>
+          </div>
+          <div class="editbox" id="sv-deletebox" hidden>
+            <p id="sv-deletetext"></p>
+            <div class="actions">
+              <button data-hide="deletebox">キャンセル</button>
+              <button class="danger" id="sv-deleteyes">削除</button>
+            </div>
+          </div>
+        </section>
+        <section class="section">
+          <div class="endcenter">
+            <button class="danger" id="sv-end" hidden>会議終了</button>
+            <button class="primary" id="sv-next" hidden>次の会議を開始</button>
+          </div>
+          <div class="editbox" id="sv-endbox" hidden>
+            <strong>会議を終了しますか？</strong>
+            <div class="actions end-confirm-actions">
+              <button data-hide="endbox">キャンセル</button>
+              <button id="sv-endmanual">終了時刻を手入力</button>
+              <button class="danger" id="sv-endyes">終了する</button>
+            </div>
+          </div>
+          <div id="sv-ended" hidden>
+            <div class="row">
+              <div>
+                <div class="micro">終了日時（JST）</div>
+                <div class="time" id="sv-endtext"></div>
+              </div>
+              <button class="ghost" id="sv-endedit">編集</button>
+            </div>
+            <div class="notice" id="sv-recording" hidden>
+              録音ファイルを gabor の指定フォルダに保存してください．
+              <div>録音の対応付けに使う会議 ID <code id="sv-recording-id"></code></div>
+            </div>
+          </div>
+          <div class="editbox" id="sv-endeditbox" hidden>
+            <label for="sv-endinput">終了日時（JST）</label>
+            <input id="sv-endinput" type="datetime-local" step="1">
+            <div class="actions">
+              <button data-hide="endeditbox">キャンセル</button>
+              <button class="primary" id="sv-endeditsave">保存</button>
+            </div>
+          </div>
+          <div class="feedback" id="sv-msg" role="status"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <main id="sv-minutes" hidden>
+    <div class="heading">
+      <h1>議事録</h1>
+      <div class="meeting-select">
+        <label for="sv-doclist">会議日時</label>
+        <select id="sv-doclist"></select>
+      </div>
+    </div>
+    <div class="docs">
+      <section class="panel">
+        <div class="editorhead">
+          <div><h2 id="sv-title"></h2><div class="micro" id="sv-meta"></div></div>
+          <span class="status" id="sv-docstatus"></span>
+        </div>
+        <textarea id="sv-editor" class="editor" aria-label="議事録本文" spellcheck="false" disabled></textarea>
+        <div class="docfoot">
+          <span class="micro" id="sv-saveinfo" aria-live="polite">議事録を読み込み中…</span>
+          <div class="actions">
+            <button id="sv-draft-refresh" hidden>最新版を開く</button>
+            <button id="sv-draft-save" disabled>修正版を保存</button>
+            <button class="primary" id="sv-draft-post" disabled>確認用 Slack に投稿</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>
